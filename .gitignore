@@ -15,3 +15,7 @@ dist/
 build/
 
 state.json
+
+# Secrets et fichiers envoyés
+ovh_config.php
+public/uploads/

@@ -2,25 +2,30 @@
 /**
  * OVH Sync Bridge pour Render.com
  * Déployez ce fichier sur votre hébergement OVH, par ex: https://votre-site.com/ovh_sync.php
- * Créez un dossier "uploads" et "state" au même endroit, avec permissions d'écriture (CHMOD 755 ou 777).
+ * Copiez ovh_config.example.php en ovh_config.php au même endroit et mettez-y votre clé secrète
+ * (la même valeur que la variable d'environnement OVH_SYNC_KEY du serveur Node).
  */
 
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
+// Aucun en-tête CORS : seul le serveur Node appelle ce script (jamais le navigateur).
+header('Content-Type: application/json');
+header('X-Content-Type-Options: nosniff');
 
-// Pre-flight CORS
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
+// La clé secrète vit dans ovh_config.php (non versionné), à côté de ce fichier.
+// Voir ovh_config.example.php.
+$configFile = __DIR__ . '/ovh_config.php';
+$config = is_file($configFile) ? require $configFile : null;
+$secretKey = is_array($config) ? (string) ($config['key'] ?? '') : '';
+if (strlen($secretKey) < 16) {
+    http_response_code(500);
+    echo json_encode(["error" => "ovh_config.php manquant ou clé trop courte (16 caractères minimum)."]);
     exit;
 }
 
 $action = $_GET['action'] ?? '';
-$secretKey = 'MAGIC2026'; // Changez ceci si besoin
 
-// Sécurité basique
-$providedKey = $_GET['key'] ?? '';
-if ($action !== 'getstate' && $providedKey !== $secretKey) {
+// Clé exigée pour TOUTES les actions, transmise par en-tête (jamais dans l'URL).
+$providedKey = $_SERVER['HTTP_X_SYNC_KEY'] ?? '';
+if (!is_string($providedKey) || !hash_equals($secretKey, $providedKey)) {
     http_response_code(403);
     echo json_encode(["error" => "Clé secrète invalide."]);
     exit;
@@ -36,11 +41,20 @@ if (!is_dir($stateDir))
 if (!is_dir($uploadsDir))
     mkdir($uploadsDir, 0755, true);
 
+// state/ : aucun accès web direct (state.json contient les routines).
+if (!is_file($stateDir . '/.htaccess'))
+    file_put_contents($stateDir . '/.htaccess', "Require all denied\n");
+// uploads/ : ne jamais servir ni exécuter de script.
+if (!is_file($uploadsDir . '/.htaccess'))
+    file_put_contents(
+        $uploadsDir . '/.htaccess',
+        "<FilesMatch \"\\.(?i:php\\d?|phtml|phar|pht|cgi|pl|py|sh|htaccess)$\">\n    Require all denied\n</FilesMatch>\n"
+    );
+
 // 1. OBTENIR L'ETAT (GET)
 // Render appelle ceci au réveil pour restaurer sa mémoire.
 if ($action === 'getstate') {
     if (file_exists($stateFile)) {
-        header('Content-Type: application/json');
         echo file_get_contents($stateFile);
     } else {
         echo json_encode(["status" => "empty"]);
@@ -74,10 +88,34 @@ if ($action === 'upload') {
     }
 
     $file = $_FILES['image'];
-    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
-    // Générer un nom unique éviter les écrasements
-    $filename = 'logo_' . time() . '_' . rand(1000, 9999) . '.' . $ext;
+    // Liste blanche stricte : extension -> famille MIME attendue
+    $allowed = [
+        'jpg' => 'image', 'jpeg' => 'image', 'png' => 'image', 'gif' => 'image', 'webp' => 'image',
+        'mp3' => 'audio', 'wav' => 'audio', 'm4a' => 'audio', 'ogg' => 'audio', 'aac' => 'audio',
+        'mp4' => 'video', 'webm' => 'video', 'mov' => 'video', 'm4v' => 'video',
+    ];
+    if (!isset($allowed[$ext])) {
+        http_response_code(415);
+        echo json_encode(["error" => "Extension non autorisée."]);
+        exit;
+    }
+
+    // Vérification du contenu réel (pas seulement du nom)
+    if (class_exists('finfo')) {
+        $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $family = explode('/', $mime)[0];
+        $isMedia = in_array($family, ['image', 'audio', 'video'], true) || $mime === 'application/ogg';
+        if (!$isMedia || ($allowed[$ext] === 'image' && $family !== 'image')) {
+            http_response_code(415);
+            echo json_encode(["error" => "Contenu du fichier non autorisé."]);
+            exit;
+        }
+    }
+
+    // Nom aléatoire généré ici : le nom fourni n'est jamais utilisé.
+    $filename = 'media_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
     $targetPath = $uploadsDir . '/' . $filename;
 
     if (move_uploaded_file($file['tmp_name'], $targetPath)) {
@@ -104,7 +142,7 @@ if ($action === 'upload') {
 if ($action === 'delete') {
     $filename = $_GET['file'] ?? '';
     // Sécurité basique pour empêcher de remonter l'arborescence (ex: ../../etc/passwd)
-    if ($filename && preg_match('/^[a-zA-Z0-9_\-\.]+$/', $filename)) {
+    if ($filename && preg_match('/^[a-zA-Z0-9_\-]+\.[a-z0-9]+$/', $filename)) {
         $targetPath = $uploadsDir . '/' . $filename;
         if (file_exists($targetPath) && is_file($targetPath)) {
             unlink($targetPath);

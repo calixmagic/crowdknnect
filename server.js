@@ -4,59 +4,207 @@ const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('fs');
 
+const crypto = require('crypto');
+const os = require('os');
+const multer = require('multer');
+
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
-    cors: { origin: "*" }
-});
+// Pas de CORS : admin et spectateurs sont servis par ce même serveur.
+const io = new Server(server);
 
+// ---------------------------------------------------------------------------
+// Configuration (variables d'environnement uniquement, aucun secret en dur)
+// ---------------------------------------------------------------------------
+const OVH_SYNC_URL = process.env.OVH_SYNC_URL || 'https://lepresti.fr/crowdconnect/ovh_sync.php';
+const OVH_SYNC_KEY = process.env.OVH_SYNC_KEY || '';
+const OVH_ENABLED = Boolean(OVH_SYNC_URL && OVH_SYNC_KEY);
+if (!OVH_ENABLED) {
+    console.warn('[SECURITY] OVH_SYNC_KEY absent : synchronisation OVH désactivée (sauvegarde locale uniquement).');
+}
+
+let ADMIN_PIN = process.env.ADMIN_PIN || '';
+if (ADMIN_PIN.length < 4) {
+    ADMIN_PIN = String(crypto.randomInt(10000000, 100000000));
+    console.warn(`[SECURITY] ADMIN_PIN absent ou trop court. PIN temporaire pour cette exécution : ${ADMIN_PIN}`);
+    console.warn('[SECURITY] Définissez la variable d\'environnement ADMIN_PIN pour un PIN permanent.');
+}
+
+// ---------------------------------------------------------------------------
+// Sessions admin : jeton signé (HMAC), sans stockage serveur
+// ---------------------------------------------------------------------------
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const SESSION_SECRET = crypto.createHash('sha256')
+    .update(`crowdconnect-session|${ADMIN_PIN}|${process.env.SESSION_SECRET || ''}`)
+    .digest();
+
+function safeEqual(a, b) {
+    const ha = crypto.createHash('sha256').update(String(a)).digest();
+    const hb = crypto.createHash('sha256').update(String(b)).digest();
+    return crypto.timingSafeEqual(ha, hb);
+}
+
+function signExpiry(exp) {
+    return crypto.createHmac('sha256', SESSION_SECRET).update(String(exp)).digest('hex');
+}
+
+function createAdminToken() {
+    const exp = Date.now() + SESSION_TTL_MS;
+    return `${exp}.${signExpiry(exp)}`;
+}
+
+function verifyAdminToken(token) {
+    if (typeof token !== 'string' || token.length > 200) return false;
+    const [expStr, sig] = token.split('.');
+    const exp = Number(expStr);
+    if (!sig || !Number.isFinite(exp) || exp < Date.now()) return false;
+    return safeEqual(sig, signExpiry(exp));
+}
+
+// Anti force brute : 5 essais ratés par IP, puis blocage croissant
+const pinFailures = new Map();
+const MAX_PIN_FAILS = 5;
+
+// Plafond global (toutes IP confondues) : 50 échecs par tranche de 10 minutes.
+// Un admin déjà connecté (jeton) n'est jamais bloqué.
+const GLOBAL_WINDOW_MS = 10 * 60 * 1000;
+const GLOBAL_MAX_FAILS = 50;
+let globalFails = { count: 0, windowStart: Date.now() };
+
+function pinLockRemaining(ip) {
+    const now = Date.now();
+    if (now - globalFails.windowStart > GLOBAL_WINDOW_MS) globalFails = { count: 0, windowStart: now };
+    const globalLock = globalFails.count >= GLOBAL_MAX_FAILS ? globalFails.windowStart + GLOBAL_WINDOW_MS - now : 0;
+    const f = pinFailures.get(ip);
+    return Math.max(globalLock, f && f.until > now ? f.until - now : 0);
+}
+
+function registerPinFailure(ip) {
+    globalFails.count += 1;
+    const f = pinFailures.get(ip) || { fails: 0, until: 0 };
+    f.fails += 1;
+    if (f.fails >= MAX_PIN_FAILS) {
+        const extra = f.fails - MAX_PIN_FAILS;
+        f.until = Date.now() + Math.min(60000 * Math.pow(2, extra), 60 * 60 * 1000);
+    }
+    pinFailures.set(ip, f);
+}
+
+setInterval(() => {
+    const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+    for (const [ip, f] of pinFailures) if (f.until < cutoff) pinFailures.delete(ip);
+}, 10 * 60 * 1000).unref();
+
+function clientIp(headers, fallback) {
+    // Dernière entrée : ajoutée par le proxy de l'hébergeur, non falsifiable par le client.
+    const fwd = headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.length) return fwd.split(',').pop().trim();
+    return fallback || 'unknown';
+}
+
+function requireAdminHttp(req, res, next) {
+    if (verifyAdminToken(req.get('x-admin-token'))) return next();
+    res.status(401).json({ error: 'Authentification admin requise.' });
+}
+
+// ---------------------------------------------------------------------------
+// Fichiers statiques
+// ---------------------------------------------------------------------------
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/cards', express.static(path.join(__dirname, 'cards')));
 app.get('/fleche.png', (req, res) => res.sendFile(path.join(__dirname, 'fleche.png')));
 
-// Configuration Multer pour l'upload audio
-const multer = require('multer');
-const audioStorage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        const dir = path.join(__dirname, 'public', 'audio');
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        cb(null, dir);
-    },
-    filename: function (req, file, cb) {
-        // Garder le nom d'origine ou sécuriser si besoin
-        cb(null, file.originalname);
+// ---------------------------------------------------------------------------
+// Uploads (admin uniquement). La clé OVH ne quitte jamais le serveur.
+// ---------------------------------------------------------------------------
+const UPLOAD_KINDS = {
+    image: { exts: ['jpg', 'jpeg', 'png', 'gif', 'webp'], maxBytes: 10 * 1024 * 1024 },
+    audio: { exts: ['mp3', 'wav', 'm4a', 'ogg', 'aac'], maxBytes: 30 * 1024 * 1024 },
+    video: { exts: ['mp4', 'webm', 'mov', 'm4v'], maxBytes: 200 * 1024 * 1024 }
+};
+const LOCAL_UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
+const SAFE_FILENAME = /^[a-zA-Z0-9_-]+\.[a-z0-9]+$/;
+
+function fileExt(name) {
+    return path.extname(String(name || '')).slice(1).toLowerCase();
+}
+
+const uploaders = {};
+for (const [kind, cfg] of Object.entries(UPLOAD_KINDS)) {
+    uploaders[kind] = multer({
+        dest: os.tmpdir(),
+        limits: { fileSize: cfg.maxBytes, files: 1 },
+        fileFilter: (req, file, cb) => {
+            if (cfg.exts.includes(fileExt(file.originalname))) return cb(null, true);
+            const err = new Error(`Extension refusée. Autorisées : ${cfg.exts.join(', ')}`);
+            err.status = 415;
+            cb(err);
+        }
+    }).single('file');
+}
+
+app.post('/upload/:kind', requireAdminHttp, (req, res) => {
+    const kind = req.params.kind;
+    if (!Object.hasOwn(UPLOAD_KINDS, kind)) return res.status(404).json({ error: 'Type inconnu.' });
+
+    uploaders[kind](req, res, async (err) => {
+        if (err) {
+            const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : (err.status || 400);
+            const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Fichier trop volumineux.' : err.message;
+            return res.status(status).json({ error: msg });
+        }
+        if (!req.file) return res.status(400).json({ error: 'Aucun fichier.' });
+
+        const tmpPath = req.file.path;
+        // Nom généré côté serveur : le nom d'origine n'est jamais utilisé sur le disque.
+        const safeName = `${kind}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${fileExt(req.file.originalname)}`;
+        try {
+            let url;
+            if (OVH_ENABLED) {
+                const form = new FormData();
+                form.append('image', await fs.openAsBlob(tmpPath), safeName);
+                const response = await fetch(`${OVH_SYNC_URL}?action=upload`, {
+                    method: 'POST',
+                    headers: { 'X-Sync-Key': OVH_SYNC_KEY },
+                    body: form
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || data.status !== 'success') throw new Error(data.error || `OVH HTTP ${response.status}`);
+                url = data.url;
+            } else {
+                await fs.promises.mkdir(LOCAL_UPLOAD_DIR, { recursive: true });
+                await fs.promises.copyFile(tmpPath, path.join(LOCAL_UPLOAD_DIR, safeName));
+                url = `/uploads/${safeName}`;
+            }
+            console.log(`[SERVER] Upload ${kind} OK: ${url}`);
+            res.json({ status: 'success', url });
+        } catch (e) {
+            console.error('[SERVER] Erreur upload:', e.message);
+            res.status(502).json({ error: 'Échec de l\'upload : ' + e.message });
+        } finally {
+            fs.promises.unlink(tmpPath).catch(() => { });
+        }
+    });
+});
+
+app.post('/upload-delete', requireAdminHttp, express.json({ limit: '4kb' }), async (req, res) => {
+    const url = String((req.body && req.body.url) || '');
+    const filename = url.split('/uploads/')[1] || '';
+    if (!SAFE_FILENAME.test(filename)) return res.status(400).json({ error: 'Fichier invalide.' });
+    try {
+        if (url.startsWith('/uploads/')) {
+            await fs.promises.unlink(path.join(LOCAL_UPLOAD_DIR, filename));
+        } else if (OVH_ENABLED && url.startsWith(new URL('.', OVH_SYNC_URL).href)) {
+            await fetch(`${OVH_SYNC_URL}?action=delete&file=${encodeURIComponent(filename)}`, {
+                method: 'POST',
+                headers: { 'X-Sync-Key': OVH_SYNC_KEY }
+            });
+        }
+        res.json({ status: 'success' });
+    } catch (e) {
+        res.status(404).json({ error: 'Fichier introuvable.' });
     }
 });
-const upload = multer({ storage: audioStorage });
-
-app.post('/upload-audio', upload.single('audioFile'), (req, res) => {
-    if (!req.file) return res.status(400).send('Aucun fichier.');
-    console.log(`[SERVER] Audio uploadé: ${req.file.originalname}`);
-    res.json({ filename: req.file.originalname, path: 'audio/' + req.file.originalname });
-});
-
-// Configuration Multer pour l'upload vidéo
-const videoStorage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        const dir = path.join(__dirname, 'public', 'videos');
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        cb(null, dir);
-    },
-    filename: function (req, file, cb) {
-        cb(null, file.originalname);
-    }
-});
-const uploadVideo = multer({ storage: videoStorage });
-
-app.post('/upload-video', uploadVideo.single('videoFile'), (req, res) => {
-    if (!req.file) return res.status(400).send('Aucun fichier.');
-    console.log(`[SERVER] Vidéo uploadée: ${req.file.originalname}`);
-    res.json({ filename: req.file.originalname, path: 'videos/' + req.file.originalname });
-});
-
-// Configuration OVH (Variables d'environnement ou en dur)
-const OVH_SYNC_URL = process.env.OVH_SYNC_URL || 'https://lepresti.fr/crowdconnect/ovh_sync.php';
-const OVH_SYNC_KEY = process.env.OVH_SYNC_KEY || 'MAGIC2026';
 
 // Fichier de sauvegarde locale (fallback)
 const STATE_FILE = path.join(__dirname, 'state.json');
@@ -98,10 +246,10 @@ let state = {
 
 // Initialisation asynchrone pour charger l'état (OVH d'abord, sinon local)
 async function loadInitialState() {
-    if (OVH_SYNC_URL) {
+    if (OVH_ENABLED) {
         try {
             console.log(`[SERVER] Tentative de restauration depuis OVH...`);
-            const response = await fetch(`${OVH_SYNC_URL}?action=getstate`);
+            const response = await fetch(`${OVH_SYNC_URL}?action=getstate`, { headers: { 'X-Sync-Key': OVH_SYNC_KEY } });
             if (response.ok) {
                 const data = await response.json();
                 if (data && data.routines) {
@@ -140,10 +288,10 @@ function saveState() {
     });
 
     // 2. Sauvegarde OVH (Si configuré, c'est la vraie persistance absolue)
-    if (OVH_SYNC_URL) {
-        fetch(`${OVH_SYNC_URL}?action=savestate&key=${OVH_SYNC_KEY}`, {
+    if (OVH_ENABLED) {
+        fetch(`${OVH_SYNC_URL}?action=savestate`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Sync-Key': OVH_SYNC_KEY },
             body: JSON.stringify(state)
         }).then(res => res.json())
             .then(data => {
@@ -154,12 +302,71 @@ function saveState() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// État : vue publique (spectateurs) et vue complète (admins)
+// ---------------------------------------------------------------------------
+// Les spectateurs ne reçoivent jamais les routines avant le déclenchement :
+// elles contiennent le secret du tour (carte révélée, mot final...).
+const PUBLIC_KEYS = ['logoUrl', 'logoBlur', 'connectLogoUrl', 'logoVisible', 'logoZoom', 'redirectionUrl',
+    'tagline', 'connectTagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'debug'];
+
+function publicState() {
+    const out = {};
+    for (const k of PUBLIC_KEYS) if (state[k] !== undefined) out[k] = state[k];
+    return out;
+}
+
+function broadcastState() {
+    io.to('admins').emit('state-update', state);
+    io.to('spectators').emit('state-update', publicState());
+}
+
+const isStr = (max) => (v) => typeof v === 'string' && v.length <= max;
+const isNum = (min, max) => (v) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const isBool = (v) => typeof v === 'boolean';
+const isSafeUrl = (max) => (v) => isStr(max)(v) && !/^\s*(javascript|vbscript):/i.test(v);
+const MEDIA_MAX = 3 * 1024 * 1024; // tolère un logo en base64
+
+const STATE_VALIDATORS = {
+    logoUrl: isSafeUrl(MEDIA_MAX),
+    connectLogoUrl: isSafeUrl(MEDIA_MAX),
+    adminConnectLogoUrl: isSafeUrl(MEDIA_MAX),
+    redirectionUrl: isSafeUrl(2000),
+    logoBlur: isNum(0, 200),
+    logoZoom: isNum(1, 1000),
+    sequenceDelay: isNum(0, 600),
+    logoVisible: isBool,
+    bgAnimPersist: isBool,
+    debug: isBool,
+    logsEnabled: isBool,
+    tagline: isStr(500),
+    connectTagline: isStr(500),
+    bgColor: isStr(64),
+    bgAnim: (v) => isStr(64)(v) && /^[a-zA-Z0-9_-]*$/.test(v),
+    activeRoutineIndex: (v) => Number.isInteger(Number(v)) && Number(v) >= 0,
+    routines: (v) => Array.isArray(v) && v.length > 0 && v.length <= 200 &&
+        v.every(r => r && typeof r === 'object' && Array.isArray(r.steps) && r.steps.length <= 500 &&
+            r.steps.every(s => s && typeof s === 'object'))
+};
+
+// Ne garde que les clés connues et bien typées ; le reste est ignoré.
+function sanitizeState(input) {
+    const out = {};
+    if (!input || typeof input !== 'object') return out;
+    for (const [key, valid] of Object.entries(STATE_VALIDATORS)) {
+        if (input[key] !== undefined && valid(input[key])) out[key] = input[key];
+    }
+    return out;
+}
+
 io.on('connection', (socket) => {
     console.log('Client connected:', socket.id);
+    const ip = clientIp(socket.handshake.headers, socket.handshake.address);
+    socket.data.isAdmin = false;
+    socket.join('spectators');
 
-    // Sync initial
-    console.log(`[SERVER] Sync initial pour ${socket.id} (${state.routines.length} routines)`);
-    socket.emit('state-update', state);
+    // Sync initial : vue publique uniquement
+    socket.emit('state-update', publicState());
 
     // Broadcast total connections
     updateConnectionCount();
@@ -168,32 +375,75 @@ io.on('connection', (socket) => {
         if (typeof callback === 'function') callback(Date.now());
     });
 
-    // Mise à jour complète (Admin)
-    socket.on('update-state', (newState) => {
-        if (!newState.routines || newState.routines.length === 0) {
-            console.log("[SERVER] Tentative d'écrasement par un état vide bloquée.");
-            return;
+    // Authentification admin : PIN (première fois) ou jeton de session
+    socket.on('admin-auth', (payload, callback) => {
+        const reply = typeof callback === 'function' ? callback : () => { };
+        const grant = (token) => {
+            socket.data.isAdmin = true;
+            socket.leave('spectators');
+            socket.join('admins');
+            reply({ ok: true, token });
+            socket.emit('state-update', state);
+        };
+
+        if (payload && verifyAdminToken(payload.token)) return grant(payload.token);
+        if (!payload || typeof payload.pin !== 'string') return reply({ ok: false, error: 'PIN requis.' });
+
+        const locked = pinLockRemaining(ip);
+        if (locked > 0) {
+            return reply({ ok: false, error: `Trop d'essais. Réessayez dans ${Math.ceil(locked / 1000)} s.` });
         }
-        state = { ...state, ...newState };
-        console.log(`[SERVER] État mis à jour par l'Admin. ActiveRoutine: ${state.activeRoutineIndex}`);
-        saveState();
-        io.emit('state-update', state);
+        if (payload.pin.length > 100 || !safeEqual(payload.pin, ADMIN_PIN)) {
+            registerPinFailure(ip);
+            console.warn(`[SECURITY] PIN admin incorrect depuis ${ip}`);
+            return reply({ ok: false, error: 'PIN incorrect.' });
+        }
+        pinFailures.delete(ip);
+        console.log(`[SERVER] Admin authentifié: ${socket.id}`);
+        grant(createAdminToken());
     });
 
-    // Promotion Admin Nomade (Geste 3 doigts)
+    // Tous les événements ci-dessous sont réservés aux admins authentifiés.
+    const adminOn = (event, handler) => {
+        socket.on(event, (...args) => {
+            if (!socket.data.isAdmin) {
+                console.warn(`[SECURITY] "${event}" refusé pour ${socket.id} (non authentifié)`);
+                return;
+            }
+            handler(...args);
+        });
+    };
+
+    // Mise à jour complète (Admin)
+    adminOn('update-state', (newState) => {
+        const clean = sanitizeState(newState);
+        if (!clean.routines) {
+            console.log("[SERVER] Tentative d'écrasement par un état vide ou invalide bloquée.");
+            return;
+        }
+        state = { ...state, ...clean };
+        state.activeRoutineIndex = Number(state.activeRoutineIndex) || 0;
+        if (state.activeRoutineIndex >= state.routines.length) state.activeRoutineIndex = 0;
+        console.log(`[SERVER] État mis à jour par l'Admin. ActiveRoutine: ${state.activeRoutineIndex}`);
+        saveState();
+        broadcastState();
+    });
+
+    // Geste 3 doigts : ouvre seulement la page admin, qui exige ensuite le PIN.
     socket.on('promote-to-admin', () => {
-        console.log(`[SERVER] Demande de promotion de ${socket.id}`);
         socket.emit('admin-granted');
     });
 
-    socket.on('admin-show-logo', () => {
+    adminOn('admin-show-logo', () => {
         state.logoVisible = true;
         console.log("[SERVER] Show Logo triggered");
-        io.emit('state-update', state);
+        broadcastState();
     });
 
-    socket.on('admin-trigger', (data) => {
-        const delayMs = (data && data.delay !== undefined ? data.delay : state.sequenceDelay) * 1000;
+    adminOn('admin-trigger', (data) => {
+        const requested = data && Number(data.delay);
+        const delaySec = Number.isFinite(requested) && requested >= 0 && requested <= 600 ? requested : state.sequenceDelay;
+        const delayMs = delaySec * 1000;
         const targetTime = Date.now() + delayMs;
         const routine = state.routines[state.activeRoutineIndex];
 
@@ -209,12 +459,12 @@ io.on('connection', (socket) => {
         });
     });
 
-    socket.on('admin-reset', () => {
+    adminOn('admin-reset', () => {
         state.logoVisible = false;
         console.log("[SERVER] Reset triggered");
         saveState();
         io.emit('reset-sequence');
-        io.emit('state-update', state);
+        broadcastState();
     });
 
     socket.on('disconnect', () => {
@@ -228,15 +478,6 @@ function updateConnectionCount() {
     console.log(`[SERVER] Spectateurs connectés: ${count}`);
     io.emit('spectator-count', { count: count });
 }
-
-// Endpoint pour que l'interface admin connaisse la config OVH
-app.get('/config.js', (req, res) => {
-    res.type('application/javascript');
-    res.send(`
-        window.OVH_SYNC_URL = "${OVH_SYNC_URL}";
-        window.OVH_SYNC_KEY = "${OVH_SYNC_KEY}";
-    `);
-});
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {

@@ -1730,6 +1730,17 @@
 </head>
 
 <body>
+    <!-- Verrou admin : PIN vérifié côté serveur -->
+    <div id="pin-gate"
+        style="display:none;position:fixed;inset:0;z-index:2147483647;background:#000;align-items:center;justify-content:center;padding:24px;">
+        <form onsubmit="submitPin(event)" style="width:100%;max-width:280px;text-align:center;">
+            <input id="pin-input" type="password" autocomplete="off" autocapitalize="off" aria-label="Code"
+                style="width:100%;box-sizing:border-box;padding:14px;font-size:20px;text-align:center;letter-spacing:4px;background:#111;color:#fff;border:1px solid #333;border-radius:12px;outline:none;">
+            <button type="submit"
+                style="width:100%;margin-top:12px;padding:14px;font-size:16px;font-weight:600;background:#fff;color:#000;border:none;border-radius:12px;">OK</button>
+            <p id="pin-error" style="min-height:18px;margin-top:12px;font-size:13px;color:#ff453a;"></p>
+        </form>
+    </div>
     <div id="bg-anim-container" class="bg-anim-container fullscreen-layer"></div>
     <div id="blur-bg-container" class="fullscreen-layer" style="z-index: -1; display: none;"></div>
     <div id="debug-log">Admin init...</div>
@@ -2210,9 +2221,69 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/config.js"></script>
     <script>
         const socket = io();
+
+        // === AUTHENTIFICATION ADMIN (PIN vérifié par le serveur) ===
+        const ADMIN_TOKEN_KEY = 'ccAdminToken';
+        let adminToken = '';
+        try { adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch (e) { }
+
+        function showPinGate(message) {
+            const gate = document.getElementById('pin-gate');
+            gate.style.display = 'flex';
+            document.getElementById('pin-error').innerText = message || '';
+            const input = document.getElementById('pin-input');
+            input.value = '';
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function adminAuth(payload) {
+            socket.emit('admin-auth', payload, (res) => {
+                if (res && res.ok) {
+                    adminToken = res.token;
+                    try { localStorage.setItem(ADMIN_TOKEN_KEY, adminToken); } catch (e) { }
+                    document.getElementById('pin-gate').style.display = 'none';
+                } else {
+                    adminToken = '';
+                    try { localStorage.removeItem(ADMIN_TOKEN_KEY); } catch (e) { }
+                    showPinGate(payload.pin !== undefined ? ((res && res.error) || 'PIN incorrect.') : '');
+                }
+            });
+        }
+
+        function submitPin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('pin-input').value;
+            if (pin) adminAuth({ pin });
+        }
+
+        // Upload via le serveur (la clé OVH ne passe jamais par le navigateur)
+        async function adminUpload(file, kind) {
+            const formData = new FormData();
+            formData.append('file', file);
+            const response = await fetch('/upload/' + kind, {
+                method: 'POST',
+                headers: { 'x-admin-token': adminToken },
+                body: formData
+            });
+            const data = await response.json().catch(() => ({}));
+            if (response.status === 401) showPinGate('Session expirée.');
+            if (!response.ok || !data.url) throw new Error(data.error || ('Erreur ' + response.status));
+            return data.url;
+        }
+
+        async function adminDeleteUpload(url) {
+            if (!url || !url.includes('/uploads/')) return;
+            try {
+                await fetch('/upload-delete', {
+                    method: 'POST',
+                    headers: { 'x-admin-token': adminToken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+            } catch (e) { }
+        }
+
         let state = { routines: [], activeRoutineIndex: 0, sequenceDelay: 2, logoZoom: 100, logoBlur: 0, logoUrl: '', connectLogoUrl: '', adminConnectLogoUrl: '', redirectionUrl: '', logoVisible: false, tagline: '', connectTagline: '', bgAnim: '', bgAnimPersist: false };
         let lpTimer = null;
         let showStep = 0;
@@ -2253,6 +2324,8 @@
 
         socket.on('connect', () => {
             log("Socket connecté: " + socket.id, "#34c759");
+            if (adminToken) adminAuth({ token: adminToken });
+            else showPinGate();
             const now = Date.now();
             socket.emit('sync-time', now, (serverTime) => {
                 const latency = (Date.now() - now) / 2;
@@ -3301,48 +3374,17 @@ Voici ce que je veux : `;
             const file = input.files[0]; if (!file) return;
 
             // Delete old file if there's an existing one to avoid storage spam
-            const currentUrl = document.getElementById(targetId).value;
-            if (currentUrl && currentUrl.includes('/uploads/') && window.OVH_SYNC_URL) {
-                try {
-                    const filename = currentUrl.split('/uploads/')[1];
-                    await fetch(`${window.OVH_SYNC_URL}?action=delete&file=${filename}&key=${window.OVH_SYNC_KEY}`, { method: 'POST' });
-                    log("Ancienne image archivée");
-                } catch (e) { }
-            }
+            await adminDeleteUpload(document.getElementById(targetId).value);
 
-            // Si OVH est configuré, on upload l'image sur le serveur OVH distant
-            if (window.OVH_SYNC_URL) {
-                log(`Upload de "${file.name}" vers OVH en cours...`);
-                const formData = new FormData();
-                formData.append('image', file);
-
-                try {
-                    const response = await fetch(`${window.OVH_SYNC_URL}?action=upload&key=${window.OVH_SYNC_KEY}`, {
-                        method: 'POST',
-                        body: formData
-                    });
-                    const data = await response.json();
-
-                    if (data.status === 'success') {
-                        document.getElementById(targetId).value = data.url;
-                        if (targetId === 'logo-url-input') previewLogo(data.url);
-                        log("Image hébergée sur OVH avec succès", "#34c759");
-                    } else {
-                        throw new Error(data.error || "Erreur inconnue OVH");
-                    }
-                } catch (err) {
-                    log("Erreur OVH Sync: " + err.message, "#ff3b30");
-                    console.error("OVH Upload error:", err);
-                }
-            } else {
-                // Fallback: Méthode d'origine (Base64 local lourde)
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    document.getElementById(targetId).value = e.target.result;
-                    if (targetId === 'logo-url-input') previewLogo(e.target.result);
-                    log("Image chargée en Base64 locale (Non persistante)");
-                };
-                reader.readAsDataURL(file);
+            log(`Upload de "${file.name}" en cours...`);
+            try {
+                const url = await adminUpload(file, 'image');
+                document.getElementById(targetId).value = url;
+                if (targetId === 'logo-url-input') previewLogo(url);
+                log("Image hébergée avec succès", "#34c759");
+            } catch (err) {
+                log("Erreur upload image: " + err.message, "#ff3b30");
+                console.error("Upload error:", err);
             }
         }
 
@@ -4173,42 +4215,11 @@ Voici ce que je veux : `;
 
             const urlInput = document.getElementById('edit-audio-url');
             const currentUrl = urlInput ? urlInput.value : '';
-            if (currentUrl && currentUrl.includes('/uploads/') && window.OVH_SYNC_URL) {
-                try {
-                    const filename = currentUrl.split('/uploads/')[1];
-                    await fetch(`${window.OVH_SYNC_URL}?action=delete&file=${filename}&key=${window.OVH_SYNC_KEY}`, { method: 'POST' });
-                } catch (e) { }
-            }
-
-            const formData = new FormData();
+            await adminDeleteUpload(currentUrl);
 
             try {
-                let uploadPath = '';
-
-                if (window.OVH_SYNC_URL) {
-                    formData.append('image', file);
-                    const response = await fetch(`${window.OVH_SYNC_URL}?action=upload&key=${window.OVH_SYNC_KEY}`, {
-                        method: 'POST',
-                        body: formData
-                    });
-                    const data = await response.json();
-                    if (data.status === 'success') {
-                        uploadPath = data.url;
-                        log("Audio hébergé sur OVH avec succès", "#34c759");
-                    } else {
-                        throw new Error(data.error || "Erreur OVH");
-                    }
-                } else {
-                    formData.append('audioFile', file);
-                    const response = await fetch('/upload-audio', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    if (!response.ok) throw new Error('Upload failed');
-                    const data = await response.json();
-                    uploadPath = data.path;
-                    log("Audio uploadé: " + file.name, "#34c759");
-                }
+                const uploadPath = await adminUpload(file, 'audio');
+                log("Audio hébergé(e) avec succès", "#34c759");
 
                 if (urlInput) urlInput.value = uploadPath;
 
@@ -4217,7 +4228,7 @@ Voici ce que je veux : `;
 
             } catch (error) {
                 console.error("Erreur upload:", error);
-                log("Erreur upload audio", "#f00");
+                log("Erreur upload audio: " + error.message, "#f00");
                 btn.innerText = "ERREUR";
                 setTimeout(() => { btn.innerText = "UPLOAD FICHIER"; btn.disabled = false; }, 2000);
             }
@@ -4234,42 +4245,11 @@ Voici ce que je veux : `;
 
             const urlInput = input.parentElement.nextElementSibling;
             const currentUrl = urlInput ? urlInput.value : '';
-            if (currentUrl && currentUrl.includes('/uploads/') && window.OVH_SYNC_URL) {
-                try {
-                    const filename = currentUrl.split('/uploads/')[1];
-                    await fetch(`${window.OVH_SYNC_URL}?action=delete&file=${filename}&key=${window.OVH_SYNC_KEY}`, { method: 'POST' });
-                } catch (e) { }
-            }
-
-            const formData = new FormData();
+            await adminDeleteUpload(currentUrl);
 
             try {
-                let uploadPath = '';
-
-                if (window.OVH_SYNC_URL) {
-                    formData.append('image', file);
-                    const response = await fetch(`${window.OVH_SYNC_URL}?action=upload&key=${window.OVH_SYNC_KEY}`, {
-                        method: 'POST',
-                        body: formData
-                    });
-                    const data = await response.json();
-                    if (data.status === 'success') {
-                        uploadPath = data.url;
-                        log("Vidéo hébergée sur OVH avec succès", "#34c759");
-                    } else {
-                        throw new Error(data.error || "Erreur OVH");
-                    }
-                } else {
-                    formData.append('videoFile', file);
-                    const response = await fetch('/upload-video', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    if (!response.ok) throw new Error('Upload failed');
-                    const data = await response.json();
-                    uploadPath = data.path;
-                    log("Vidéo uploadée: " + file.name, "#34c759");
-                }
+                const uploadPath = await adminUpload(file, 'video');
+                log("Vidéo hébergé(e) avec succès", "#34c759");
 
                 if (urlInput && urlInput.id === 'edit-val') {
                     urlInput.value = uploadPath;
@@ -4280,7 +4260,7 @@ Voici ce que je veux : `;
 
             } catch (error) {
                 console.error("Erreur upload:", error);
-                log("Erreur upload vidéo", "#f00");
+                log("Erreur upload vidéo: " + error.message, "#f00");
                 btn.innerText = "ERREUR";
                 setTimeout(() => { btn.innerText = "UPLOAD FICHIER"; btn.disabled = false; }, 2000);
             }

@@ -22,6 +22,26 @@ npm start
 
 ---
 
+## 🔐 Sécurité (à configurer avant tout déploiement)
+
+| Variable | Rôle |
+|----------|------|
+| `ADMIN_PIN` | Code demandé à l'ouverture de `/admin.html` (6 caractères ou plus conseillés). Sans cette variable, un PIN temporaire est affiché dans les logs du serveur à chaque démarrage. |
+| `OVH_SYNC_URL` | Adresse de `ovh_sync.php` sur votre hébergement. |
+| `OVH_SYNC_KEY` | Clé secrète du pont OVH (16 caractères minimum). Sans clé, la synchro OVH est désactivée. |
+
+- Le PIN est vérifié **par le serveur**. Une fois saisi, le téléphone admin reste connecté 30 jours.
+- Toutes les commandes admin (lancer, reset, modifier, uploader) sont refusées sans authentification.
+- Les spectateurs ne reçoivent **jamais** les routines avant le déclenchement.
+- La clé OVH reste sur le serveur : le navigateur ne la voit jamais.
+
+### Mise en place côté OVH
+1. Envoyez le nouveau `ovh_sync.php`.
+2. Copiez `ovh_config.example.php` en `ovh_config.php` au même endroit et mettez-y une clé longue et aléatoire.
+3. Mettez la même clé dans la variable `OVH_SYNC_KEY` du serveur Node.
+
+---
+
 ## 📱 Utilisation
 
 ### Spectateur
@@ -31,6 +51,7 @@ npm start
 4. Redirigé vers l'URL finale configurée
 
 ### Admin
+- À la première ouverture : saisir le PIN admin
 - **Long press** (1s) → Ouvre le panneau de contrôle
 - **Double tap** → Lance la routine active
 - **❓ Guide** → Affiche la liste des types d'étapes
