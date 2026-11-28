@@ -1467,7 +1467,7 @@
 
     </div> <!-- End Admin App Container -->
 
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
     <script>
         const socket = io();
         let serverOffset = 0;
@@ -1593,6 +1593,10 @@
             enableNoSleep();
             updateLogoDisplay();
 
+            // Priority 5: charger les médias pendant que le public attend
+            preloadAllCards();
+            preloadManifest();
+
             if (!config.bgAnimPersist) {
                 const bgContainer = document.getElementById('bg-anim-container');
                 if (bgContainer) {
@@ -1634,13 +1638,100 @@
         // === CONNEXION SOCKET ===
         socket.on('connect', () => {
             log("Connecté: " + socket.id);
-            const now = Date.now();
-            socket.emit('sync-time', now, (serverTime) => {
-                const latency = (Date.now() - now) / 2;
-                serverOffset = serverTime - (Date.now() - latency);
-                log("Offset serveur: " + serverOffset + "ms");
-            });
+            syncClock();
         });
+
+        // === SYNCHRO D'HORLOGE ===
+        // 8 mesures, on garde celle dont l'aller-retour est le plus court (la plus fiable).
+        // Refaite toutes les 30 s, sauf pendant une séquence pour éviter tout saut à l'écran.
+        let clockSyncBusy = false;
+        function syncClock() {
+            if (clockSyncBusy || !socket.connected) return;
+            clockSyncBusy = true;
+            const SAMPLES = 8;
+            let best = null, received = 0;
+            const finish = () => {
+                clockSyncBusy = false;
+                if (best && !sequenceRunning) {
+                    serverOffset = best.offset;
+                    log("Offset serveur: " + Math.round(serverOffset) + "ms (aller-retour " + Math.round(best.rtt) + "ms)");
+                }
+            };
+            const guard = setTimeout(finish, 5000);
+            for (let i = 0; i < SAMPLES; i++) {
+                setTimeout(() => {
+                    const sent = performance.now();
+                    const sentWall = Date.now();
+                    socket.emit('sync-time', sentWall, (serverTime) => {
+                        const rtt = performance.now() - sent;
+                        if (!best || rtt < best.rtt) best = { rtt, offset: serverTime - (sentWall + rtt / 2) };
+                        if (++received === SAMPLES) { clearTimeout(guard); finish(); }
+                    });
+                }, i * 150);
+            }
+        }
+        setInterval(syncClock, 30000);
+
+        // === PRÉCHARGEMENT DES MÉDIAS ===
+        const preloadedImages = new Map();
+        const preloadedMedia = new Map();
+        const IMAGE_URL = /^data:image\/|\.(jpe?g|png|gif|webp)(\?.*)?$/i;
+
+        function preloadImage(url) {
+            if (!url || preloadedImages.has(url)) return;
+            const img = new Image();
+            img.decoding = 'async';
+            img.src = url;
+            preloadedImages.set(url, img);
+        }
+
+        // Tout le jeu est chargé (1 Mo) : impossible de deviner la carte du tour en regardant le réseau.
+        function preloadAllCards() {
+            const codes = ['1B', '1J', '2J'];
+            for (const r of 'A23456789TJQK') for (const c of 'CDHS') codes.push(r + c);
+            codes.forEach(code => preloadImage(`cards/${code}.webp`));
+        }
+
+        function preloadMediaUrl(url, kind) {
+            if (!url || preloadedMedia.has(url)) return;
+            const el = document.createElement(kind);
+            el.preload = 'auto';
+            el.muted = true;
+            if (kind === 'video') el.setAttribute('playsinline', '');
+            el.src = url;
+            el.load();
+            preloadedMedia.set(url, el);
+        }
+
+        function preloadManifest() {
+            if (!hasStarted || !config.preload) return;
+            (config.preload.audio || []).forEach(u => preloadMediaUrl(u, 'audio'));
+            (config.preload.video || []).forEach(u => preloadMediaUrl(u, 'video'));
+        }
+
+        // Au déclenchement : profiter du délai avant le top pour charger tout ce que la routine utilise.
+        function preloadRoutine(routine) {
+            let firstVideo = null;
+            for (const step of routine.steps) {
+                if (!step || !step.active) continue;
+                if (step.type === 'reveal' && step.value) preloadImage(`cards/${step.value}.webp`);
+                [step.value, step.url, ...(Array.isArray(step.images) ? step.images : [])].forEach(v => {
+                    if (typeof v === 'string' && IMAGE_URL.test(v.trim())) preloadImage(v.trim());
+                });
+                if (step.type === 'audio' && step.url) preloadMediaUrl(step.url, 'audio');
+                if (step.type === 'video' && step.url) {
+                    if (!firstVideo) firstVideo = step.url; else preloadMediaUrl(step.url, 'video');
+                }
+            }
+            // La première vidéo est chargée directement dans le lecteur : elle démarre sans attente.
+            const videoVid = document.getElementById('video-display');
+            if (firstVideo && videoVid.getAttribute('data-primed-url') !== firstVideo && videoVid.getAttribute('data-current-url') !== firstVideo) {
+                videoVid.preload = 'auto';
+                videoVid.src = firstVideo;
+                videoVid.setAttribute('data-primed-url', firstVideo);
+                videoVid.load();
+            }
+        }
 
         socket.on('disconnect', () => log("Déconnecté du serveur!"));
 
@@ -1650,6 +1741,7 @@
             config = state;
             log("State reçu: " + (state.routines ? state.routines.length : 0) + " routines, logo=" + (state.logoVisible ? "visible" : "caché"));
             updateLogoDisplay();
+            preloadManifest();
             document.getElementById('redirection-btn').href = state.redirectionUrl || '#';
             // Apply background color and animations
             if (state.bgColor) {
@@ -1735,12 +1827,72 @@
         }
 
         // === SÉQUENCE ===
+        let sequenceRunning = false;
+        let runningTargetTime = null;
+
         socket.on('start-sequence', (data) => {
+            // Reconnexion en plein show : le serveur renvoie la séquence déjà en cours, on ne la relance pas.
+            if (sequenceRunning && runningTargetTime === data.targetTime) return;
             log("Séquence reçue! " + data.routine.name + " (" + data.routine.steps.length + " étapes)");
+            sequenceRunning = true;
+            runningTargetTime = data.targetTime;
+            preloadRoutine(data.routine);
             runRoutine(data.routine, data.targetTime);
         });
 
-        socket.on('reset-sequence', () => { log("Reset reçu"); window.location.reload(); });
+        // Reset sans recharger la page : le public garde le son débloqué, le plein écran et l'anti-veille.
+        socket.on('reset-sequence', () => {
+            log("Reset reçu");
+            try { resetStage(); } catch (err) { console.error(err); window.location.reload(); }
+        });
+
+        const FLOATING_LAYERS = ['spotlight-overlay', 'scratch-canvas', 'typing-display', 'shatter-overlay', 'iris-overlay',
+            'invert-flash-overlay', 'smoke-overlay', 'kinetic-text-overlay', 'word-shuffle-overlay'];
+
+        function resetStage() {
+            activeRunId++; // arrête la boucle en cours
+            sequenceRunning = false;
+            runningTargetTime = null;
+
+            document.querySelectorAll('audio').forEach(a => { a.pause(); });
+            const videoVid = document.getElementById('video-display');
+            videoVid.pause();
+            videoVid.removeAttribute('data-current-url');
+            videoVid.removeAttribute('data-primed-url');
+            videoVid.removeAttribute('src');
+            videoVid.load();
+
+            if (window._blowInterval) { clearInterval(window._blowInterval); window._blowInterval = null; }
+            window._audioContextInited = false;
+
+            clearStepLayers();
+            FLOATING_LAYERS.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.display = 'none';
+                delete el.dataset.inited;
+                delete el.dataset.value;
+            });
+            ['smoke-overlay', 'kinetic-text-overlay', 'shatter-overlay', 'typing-display'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = '';
+            });
+            const scratch = document.getElementById('scratch-canvas');
+            if (scratch && scratch.getContext) scratch.getContext('2d').clearRect(0, 0, scratch.width, scratch.height);
+
+            const engine = document.getElementById('engine-screen');
+            engine.style.filter = '';
+            const body = document.getElementById('main-body');
+            body.className = '';
+            body.style.transform = '';
+            body.style.transition = '';
+            body.style.animation = '';
+            body.style.backgroundColor = config.bgColor || '';
+
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(hasStarted ? 'logo-screen' : 'connect-screen').classList.add('active');
+            updateLogoDisplay();
+        }
 
         // Identifiant de la séquence en cours : un nouveau déclenchement arrête l'ancienne boucle.
         let activeRunId = 0;
@@ -1930,12 +2082,12 @@
                     body.className = 'white-bg';
                     mediaImg.style.display = 'block';
                     const cards = ['AS', 'KH', '2J', 'QC', '7H', '3C'];
-                    mediaImg.src = `cards/${cards[Math.floor(now / (step.speed || 150)) % cards.length]}.jpg`;
+                    mediaImg.src = `cards/${cards[Math.floor(now / (step.speed || 150)) % cards.length]}.webp`;
                     break;
                 case 'reveal':
                     body.className = 'white-bg';
                     mediaImg.style.display = 'block';
-                    mediaImg.src = `cards/${step.value}.jpg`;
+                    mediaImg.src = `cards/${step.value}.webp`;
                     break;
                 case 'video':
                     videoVid.style.display = 'block';
@@ -1946,8 +2098,11 @@
                     // Initialisation sécurisée via attribut data
                     if (videoVid.getAttribute('data-current-url') !== step.url) {
                         videoVid.setAttribute('data-current-url', step.url);
-                        videoVid.src = step.url;
-                        videoVid.load();
+                        if (videoVid.getAttribute('data-primed-url') !== step.url) {
+                            videoVid.src = step.url;
+                            videoVid.load();
+                        }
+                        videoVid.removeAttribute('data-primed-url');
 
                         // Tentative de calage immédiat
                         const startOffset = elapsed / 1000;
@@ -2154,7 +2309,7 @@
                     const cardFlipContainer = document.getElementById('card-flip-container');
                     cardFlipContainer.style.display = 'block';
                     const cardFlip = document.getElementById('card-flip');
-                    cardFlip.innerHTML = `<img src="${step.value || 'cards/AC.jpg'}" style="width:100%;height:100%;object-fit:contain;">`;
+                    cardFlip.innerHTML = `<img src="${step.value || 'cards/AC.webp'}" style="width:100%;height:100%;object-fit:contain;">`;
                     cardFlip.style.animationDuration = (step.speed || 2000) + 'ms';
                     break;
                 case 'slot':
@@ -2622,6 +2777,8 @@
 
         function finishRoutine() {
             log("Routine terminée! Redirection immédiate...");
+            sequenceRunning = false;
+            runningTargetTime = null;
             document.querySelectorAll('audio').forEach(a => a.pause()); // Stop audio
             document.getElementById('engine-screen').classList.remove('active');
             // document.getElementById('final-screen').classList.add('active'); // Skipped per user request

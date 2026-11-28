@@ -7,6 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const os = require('os');
 const multer = require('multer');
+const compression = require('compression');
 
 const app = express();
 const server = http.createServer(app);
@@ -107,12 +108,31 @@ function requireAdminHttp(req, res, next) {
     res.status(401).json({ error: 'Authentification admin requise.' });
 }
 
+const LOCAL_UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
+
 // ---------------------------------------------------------------------------
 // Fichiers statiques
 // ---------------------------------------------------------------------------
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/cards', express.static(path.join(__dirname, 'cards')));
-app.get('/fleche.png', (req, res) => res.sendFile(path.join(__dirname, 'fleche.png')));
+app.use(compression());
+
+const DAY = 24 * 60 * 60 * 1000;
+// Les anciennes routines référencent cards/XX.jpg : on sert la version WebP, 6 fois plus légère.
+app.get('/cards/:name.jpg', (req, res, next) => {
+    if (!/^[A-Za-z0-9]+$/.test(req.params.name)) return next();
+    res.sendFile(path.join(__dirname, 'cards', req.params.name + '.webp'), { maxAge: 7 * DAY }, (err) => {
+        if (err && !res.headersSent) next();
+    });
+});
+app.use('/cards', express.static(path.join(__dirname, 'cards'), { maxAge: 7 * DAY }));
+// Fichiers envoyés : nom unique, donc cache très long.
+app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: 365 * DAY, immutable: true }));
+// Pages HTML toujours revalidées (une mise à jour arrive tout de suite), médias en cache 1 jour.
+app.use(express.static(path.join(__dirname, 'public'), {
+    setHeaders: (res, filePath) => {
+        res.setHeader('Cache-Control', filePath.endsWith('.html') ? 'no-cache' : 'public, max-age=86400');
+    }
+}));
+app.get('/fleche.png', (req, res) => res.sendFile(path.join(__dirname, 'fleche.png'), { maxAge: 7 * DAY }));
 
 // ---------------------------------------------------------------------------
 // Uploads (admin uniquement). La clé OVH ne quitte jamais le serveur.
@@ -122,7 +142,6 @@ const UPLOAD_KINDS = {
     audio: { exts: ['mp3', 'wav', 'm4a', 'ogg', 'aac'], maxBytes: 30 * 1024 * 1024 },
     video: { exts: ['mp4', 'webm', 'mov', 'm4v'], maxBytes: 200 * 1024 * 1024 }
 };
-const LOCAL_UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
 const SAFE_FILENAME = /^[a-zA-Z0-9_-]+\.[a-z0-9]+$/;
 
 function fileExt(name) {
@@ -310,10 +329,33 @@ function saveState() {
 const PUBLIC_KEYS = ['logoUrl', 'logoBlur', 'connectLogoUrl', 'logoVisible', 'logoZoom', 'redirectionUrl',
     'tagline', 'connectTagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'debug'];
 
+// Sons et vidéos de la routine active, pour que les téléphones les chargent à l'avance.
+// Seules les adresses des fichiers lourds sont envoyées : ni l'ordre, ni les cartes, ni les textes.
+function preloadManifest() {
+    const routine = state.routines && state.routines[state.activeRoutineIndex];
+    const out = { audio: [], video: [] };
+    if (!routine || !Array.isArray(routine.steps)) return out;
+    for (const step of routine.steps) {
+        if (!step || step.active === false || typeof step.url !== 'string' || !step.url) continue;
+        const list = step.type === 'audio' ? out.audio : step.type === 'video' ? out.video : null;
+        if (list && !list.includes(step.url) && list.length < 10) list.push(step.url);
+    }
+    return out;
+}
+
 function publicState() {
     const out = {};
     for (const k of PUBLIC_KEYS) if (state[k] !== undefined) out[k] = state[k];
+    out.preload = preloadManifest();
     return out;
+}
+
+// Séquence en cours : renvoyée aux téléphones qui arrivent ou se reconnectent en plein show.
+let currentSequence = null;
+
+function activeSequence() {
+    if (currentSequence && Date.now() > currentSequence.endTime) currentSequence = null;
+    return currentSequence;
 }
 
 function broadcastState() {
@@ -367,6 +409,9 @@ io.on('connection', (socket) => {
 
     // Sync initial : vue publique uniquement
     socket.emit('state-update', publicState());
+
+    const running = activeSequence();
+    if (running) socket.emit('start-sequence', running.payload);
 
     // Broadcast total connections
     updateConnectionCount();
@@ -453,14 +498,15 @@ io.on('connection', (socket) => {
         }
 
         console.log(`[SERVER] Trigger routine: ${routine.name} dans ${delayMs}ms`);
-        io.emit('start-sequence', {
-            targetTime: targetTime,
-            routine: routine
-        });
+        const payload = { targetTime: targetTime, routine: routine };
+        const totalMs = routine.steps.reduce((sum, st) => sum + (st && st.active ? Math.max(0, Number(st.duration) || 0) : 0), 0);
+        currentSequence = { payload, endTime: targetTime + totalMs };
+        io.emit('start-sequence', payload);
     });
 
     adminOn('admin-reset', () => {
         state.logoVisible = false;
+        currentSequence = null;
         console.log("[SERVER] Reset triggered");
         saveState();
         io.emit('reset-sequence');

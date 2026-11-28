@@ -2219,7 +2219,7 @@
         style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:8999;">
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="/vendor/qrcode.min.js"></script>
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const socket = io();
@@ -3714,13 +3714,13 @@ Voici ce que je veux : `;
                         document.getElementById('engine-screen').style.backgroundColor = 'transparent';
                         mediaImg.style.display = 'block';
                         const cards = ['AS', 'KH', '2J', 'QC', '7H', '3C'];
-                        mediaImg.src = `cards/${cards[Math.floor(now / 150) % cards.length]}.jpg`;
+                        mediaImg.src = `cards/${cards[Math.floor(now / 150) % cards.length]}.webp`;
                         break;
                     case 'reveal':
                         document.body.className = 'white-bg';
                         document.getElementById('engine-screen').style.backgroundColor = 'transparent';
                         mediaImg.style.display = 'block';
-                        mediaImg.src = `cards/${step.value}.jpg`;
+                        mediaImg.src = `cards/${step.value}.webp`;
                         break;
                     case 'video':
                         videoVid.style.display = 'block';
@@ -3989,7 +3989,7 @@ Voici ce que je veux : `;
                         const cardFlipContainer = document.getElementById('card-flip-container');
                         cardFlipContainer.style.display = 'block';
                         const cardFlip = document.getElementById('card-flip');
-                        cardFlip.innerHTML = `<img src="${step.value || 'cards/AC.jpg'}" style="width:100%;height:100%;object-fit:contain;">`;
+                        cardFlip.innerHTML = `<img src="${step.value || 'cards/AC.webp'}" style="width:100%;height:100%;object-fit:contain;">`;
                         break;
                     case 'slot':
                         const slotDiv = document.getElementById('slot-container');
