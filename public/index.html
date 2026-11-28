@@ -1742,32 +1742,41 @@
 
         socket.on('reset-sequence', () => { log("Reset reçu"); window.location.reload(); });
 
-        async function runRoutine(routine, targetTime) {
+        // Identifiant de la séquence en cours : un nouveau déclenchement arrête l'ancienne boucle.
+        let activeRunId = 0;
+
+        function runRoutine(routine, targetTime) {
+            const runId = ++activeRunId;
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             document.getElementById('engine-screen').classList.add('active');
             log("Moteur démarré, attente sync...");
-            window.hasLoggedDelay = false;
 
+            const steps = routine.steps.filter(s => s.active);
+            const durationOf = (s) => Math.max(0, Number(s.duration) || 0);
             let currentStepIdx = 0;
+            // Planning absolu : chaque étape démarre à targetTime + somme des durées précédentes.
+            // Un téléphone en retard (image lente, onglet en pause) rattrape au lieu de décaler la suite.
             let stepStartTime = targetTime;
             let lastLoggedStepIdx = -1;
+            let lastFailedStepIdx = -1;
+
             const update = () => {
+                if (runId !== activeRunId) return;
                 const now = Date.now() + serverOffset;
                 if (now < targetTime) {
                     requestAnimationFrame(update);
                     return;
                 }
 
-                // Catch-up logic: if we are late, we might need to skip steps or fast-forward
-                // But for now, we just ensure we start.
-                if (currentStepIdx === 0 && stepStartTime === targetTime && (now - targetTime) > 100) {
-                    if (!window.hasLoggedDelay) {
-                        log("Retard au démarrage: " + (now - targetTime) + "ms (Catch-up)");
-                        window.hasLoggedDelay = true;
-                    }
+                // Clôturer toutes les étapes dont l'heure de fin est passée
+                while (currentStepIdx < steps.length && now - stepStartTime >= durationOf(steps[currentStepIdx])) {
+                    const done = steps[currentStepIdx];
+                    stepStartTime += durationOf(done);
+                    currentStepIdx++;
+                    log("  ✓ " + done.type + " terminé");
+                    if (!done.persist) clearStepLayers();
                 }
 
-                const steps = routine.steps.filter(s => s.active);
                 if (currentStepIdx >= steps.length) { finishRoutine(); return; }
 
                 const step = steps[currentStepIdx];
@@ -1777,73 +1786,69 @@
                     log("Step " + (currentStepIdx + 1) + "/" + steps.length + ": " + step.type + " (" + step.duration + "ms)");
                     lastLoggedStepIdx = currentStepIdx;
                 }
-                // Log timing every second
-                if (elapsedInStep > 0 && elapsedInStep % 1000 < 20) {
-                    log("  ⏱ " + step.type + ": " + (elapsedInStep / 1000).toFixed(1) + "s / " + (step.duration / 1000).toFixed(1) + "s");
-                }
 
-                renderStep(step, now, elapsedInStep);
-
-                if (elapsedInStep >= step.duration) {
-                    currentStepIdx++;
-                    stepStartTime = now;
-                    log("  ✓ " + step.type + " terminé en " + (elapsedInStep / 1000).toFixed(1) + "s");
-
-                    // Gestion de la persistance (Overlay)
-                    if (step.persist) {
-                        log("  → Persist: ON (L'écran n'est pas effacé)");
-                    } else {
-                        log("  → Persist: OFF (Écran effacé)");
-                        document.getElementById('emoji-display').innerText = '';
-                        document.getElementById('emoji-display').style.cssText = '';
-                        document.getElementById('media-display').style.display = 'none';
-                        document.getElementById('video-display').style.display = 'none';
-                        document.getElementById('arrow').style.display = 'none';
-                        document.getElementById('main-body').className = '';
-                        document.getElementById('main-body').style.animation = '';
-                        document.getElementById('main-body').style.removeProperty('--breathing-color');
-                        document.getElementById('main-body').style.removeProperty('--breathing-color');
-                        // Bulletproof cleanup: hide ALL children of engine-screen and reset common inline styles
-                        document.querySelectorAll('#engine-screen > *').forEach(el => {
-                            if (el && el.id !== 'debug-log') {
-                                el.style.display = 'none';
-                                el.style.animation = 'none';
-                                el.style.transform = 'none';
-                                el.classList.remove('active');
-                            }
-                        });
-
-                        // Specific resets for nested or special elements
-                        const diceEl = document.getElementById('dice');
-                        if (diceEl) { diceEl.style.animation = 'none'; diceEl.style.transform = 'none'; }
-
-                        const heartSvg = document.getElementById('heart-svg');
-                        if (heartSvg) { heartSvg.style.display = 'none'; heartSvg.classList.remove('active'); }
-
-                        const puzzleContainer = document.getElementById('puzzle-container');
-                        if (puzzleContainer) puzzleContainer.innerHTML = ''; // Clear puzzle pieces
-
-                        const slotContainer = document.getElementById('slot-container');
-                        if (slotContainer) slotContainer.innerText = '';
-
-                        // Explicit cleanup for word-shuffle to avoid WebKit sticking bug
-                        const wsOverlay = document.getElementById('word-shuffle-overlay');
-                        const wsText = document.getElementById('word-shuffle-text');
-                        if (wsOverlay) wsOverlay.style.display = 'none';
-                        if (wsText) { wsText.textContent = ''; wsText.style.animation = 'none'; }
-
-                        // Explicit cleanup for kinetic-text to avoid WebKit sticking bug
-                        const kineticOverlay = document.getElementById('kinetic-text-overlay');
-                        if (kineticOverlay) {
-                            kineticOverlay.style.display = 'none';
-                            kineticOverlay.removeAttribute('data-value');
-                            kineticOverlay.innerHTML = '';
-                        }
+                // Une étape en erreur ne doit jamais figer la séquence.
+                try {
+                    renderStep(step, now, elapsedInStep);
+                } catch (err) {
+                    if (lastFailedStepIdx !== currentStepIdx) {
+                        lastFailedStepIdx = currentStepIdx;
+                        console.error("[PUBLIC] Erreur dans l'étape " + step.type + ":", err);
                     }
                 }
+
                 requestAnimationFrame(update);
             };
             requestAnimationFrame(update);
+        }
+
+        // Efface l'écran entre deux étapes (sauf étape "persist")
+        function clearStepLayers() {
+            document.getElementById('emoji-display').innerText = '';
+            document.getElementById('emoji-display').style.cssText = '';
+            document.getElementById('media-display').style.display = 'none';
+            document.getElementById('video-display').style.display = 'none';
+            document.getElementById('arrow').style.display = 'none';
+            document.getElementById('main-body').className = '';
+            document.getElementById('main-body').style.animation = '';
+            document.getElementById('main-body').style.removeProperty('--breathing-color');
+            document.getElementById('main-body').style.removeProperty('--breathing-color');
+            // Bulletproof cleanup: hide ALL children of engine-screen and reset common inline styles
+            document.querySelectorAll('#engine-screen > *').forEach(el => {
+                if (el && el.id !== 'debug-log') {
+                    el.style.display = 'none';
+                    el.style.animation = 'none';
+                    el.style.transform = 'none';
+                    el.classList.remove('active');
+                }
+            });
+
+            // Specific resets for nested or special elements
+            const diceEl = document.getElementById('dice');
+            if (diceEl) { diceEl.style.animation = 'none'; diceEl.style.transform = 'none'; }
+
+            const heartSvg = document.getElementById('heart-svg');
+            if (heartSvg) { heartSvg.style.display = 'none'; heartSvg.classList.remove('active'); }
+
+            const puzzleContainer = document.getElementById('puzzle-container');
+            if (puzzleContainer) puzzleContainer.innerHTML = ''; // Clear puzzle pieces
+
+            const slotContainer = document.getElementById('slot-container');
+            if (slotContainer) slotContainer.innerText = '';
+
+            // Explicit cleanup for word-shuffle to avoid WebKit sticking bug
+            const wsOverlay = document.getElementById('word-shuffle-overlay');
+            const wsText = document.getElementById('word-shuffle-text');
+            if (wsOverlay) wsOverlay.style.display = 'none';
+            if (wsText) { wsText.textContent = ''; wsText.style.animation = 'none'; }
+
+            // Explicit cleanup for kinetic-text to avoid WebKit sticking bug
+            const kineticOverlay = document.getElementById('kinetic-text-overlay');
+            if (kineticOverlay) {
+                kineticOverlay.style.display = 'none';
+                kineticOverlay.removeAttribute('data-value');
+                kineticOverlay.innerHTML = '';
+            }
         }
 
         function renderStep(step, now, elapsed) {
@@ -1895,7 +1900,7 @@
                     if (currentCycle < flashCount && cycleProgress < 0.5) {
                         body.classList.add('flash-bg');
                         if (step.color) body.style.backgroundColor = step.color;
-                        if (step.vibrate && cycleProgress < 0.1) navigator.vibrate(50); // Vibrate at start of each flash
+                        if (step.vibrate && cycleProgress < 0.1 && navigator.vibrate) navigator.vibrate(50); // Vibrate at start of each flash
                     } else {
                         body.classList.remove('flash-bg');
                         body.style.backgroundColor = '';

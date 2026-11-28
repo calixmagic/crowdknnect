@@ -3624,7 +3624,7 @@ Voici ce que je veux : `;
 
                 if (elapsed >= step.duration) {
                     currentStepIdx++;
-                    stepStartTime = now;
+                    stepStartTime += step.duration; // planning absolu : pas de dérive cumulée
                     log("  ✓ " + step.type + " terminé en " + (elapsed / 1000).toFixed(1) + "s");
 
                     if (step.persist) {
@@ -4122,7 +4122,7 @@ Voici ce que je veux : `;
 
                 if (elapsed >= step.duration && step.duration > 0) {
                     currentStepIdx++;
-                    stepStartTime = now;
+                    stepStartTime += step.duration; // planning absolu : pas de dérive cumulée
                     cleanupPreview();
                 }
                 requestAnimationFrame(update);
