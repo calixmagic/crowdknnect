@@ -129,6 +129,29 @@ app.get(/^\/cards\/([A-Za-z0-9]+)\.(jpg|webp)$/, (req, res, next) => {
 app.use('/cards', express.static(path.join(__dirname, 'cards'), { maxAge: 7 * DAY }));
 // Fichiers envoyés : nom unique, donc cache très long.
 app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: 365 * DAY, immutable: true }));
+
+// Mosaïque : les téléphones lisent les pixels de l'image. Une image hébergée sur OVH (autre domaine)
+// serait illisible pour eux ; ce relais la sert depuis notre domaine. Limité au dossier d'envoi OVH.
+const mosaicCache = new Map();
+app.get('/mosaic-src', async (req, res) => {
+    const u = String(req.query.u || '');
+    const base = new URL('uploads/', OVH_SYNC_URL).href;
+    if (!u.startsWith(base) || u.includes('..')) return res.status(400).end();
+    try {
+        let hit = mosaicCache.get(u);
+        if (!hit) {
+            const r = await fetch(u);
+            if (!r.ok) return res.status(404).end();
+            const type = r.headers.get('content-type') || '';
+            if (!/^image\//.test(type)) return res.status(415).end();
+            hit = { type, buf: Buffer.from(await r.arrayBuffer()) };
+            if (hit.buf.length > 8 * 1024 * 1024) return res.status(413).end();
+            if (mosaicCache.size > 20) mosaicCache.clear();
+            mosaicCache.set(u, hit);
+        }
+        res.set('Content-Type', hit.type).set('Cache-Control', 'public, max-age=86400').send(hit.buf);
+    } catch (e) { res.status(502).end(); }
+});
 // Pages HTML toujours revalidées (une mise à jour arrive tout de suite), médias en cache 1 jour.
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, filePath) => {
@@ -330,7 +353,7 @@ function saveState() {
 // Les spectateurs ne reçoivent jamais les routines avant le déclenchement :
 // elles contiennent le secret du tour (carte révélée, mot final...).
 const PUBLIC_KEYS = ['logoUrl', 'logoBlur', 'connectLogoUrl', 'logoVisible', 'logoZoom', 'redirectionUrl',
-    'tagline', 'connectTagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'debug'];
+    'tagline', 'connectTagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'debug', 'mosaic'];
 
 // Sons et vidéos de la routine active, pour que les téléphones les chargent à l'avance.
 // Seules les adresses des fichiers lourds sont envoyées : ni l'ordre, ni les cartes, ni les textes.
@@ -388,6 +411,8 @@ const STATE_VALIDATORS = {
     connectTagline: isStr(500),
     bgColor: isStr(64),
     bgAnim: (v) => isStr(64)(v) && /^[a-zA-Z0-9_-]*$/.test(v),
+    mosaic: (v) => v && typeof v === 'object' && isBool(v.enabled) && Number.isInteger(v.rows) && v.rows >= 1 && v.rows <= 60 &&
+        Number.isInteger(v.seats) && v.seats >= 1 && v.seats <= 120 && isBool(v.rowLetters) && isBool(v.seat1Left),
     activeRoutineIndex: (v) => Number.isInteger(Number(v)) && Number(v) >= 0,
     routines: (v) => Array.isArray(v) && v.length > 0 && v.length <= 200 &&
         v.every(r => r && typeof r === 'object' && Array.isArray(r.steps) && r.steps.length <= 500 &&
@@ -518,11 +543,34 @@ io.on('connection', (socket) => {
         broadcastState();
     });
 
+    // Mosaïque : chaque téléphone indique sa place (rang, siège)
+    socket.on('seat', (p) => {
+        if (p === null) { socket.data.seat = null; return sendSeatMap(); }
+        if (!p || !Number.isInteger(p.row) || !Number.isInteger(p.seat) || p.row < 1 || p.row > 60 || p.seat < 1 || p.seat > 120) return;
+        socket.data.seat = { row: p.row, seat: p.seat };
+        sendSeatMap();
+    });
+    adminOn('seat-map', () => sendSeatMap(true));
+
     socket.on('disconnect', () => {
         console.log('[SERVER] Client déconnecté:', socket.id);
         updateConnectionCount();
+        if (socket.data.seat) sendSeatMap();
     });
 });
+
+// Places occupées, envoyées aux admins (regroupées toutes les 500 ms)
+let seatMapTimer = null;
+function sendSeatMap(now) {
+    const emit = () => {
+        seatMapTimer = null;
+        const seats = [];
+        for (const [, sock] of io.sockets.sockets) if (sock.data.seat && !sock.data.isAdmin) seats.push([sock.data.seat.row, sock.data.seat.seat]);
+        io.to('admins').emit('seat-map', seats);
+    };
+    if (now) return emit();
+    if (!seatMapTimer) seatMapTimer = setTimeout(emit, 500);
+}
 
 function updateConnectionCount() {
     const count = io.engine.clientsCount;

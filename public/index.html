@@ -1343,6 +1343,19 @@
                 transform: translate(-50%, -50%) scale(2);
             }
         }
+        /* Place du spectateur (mosaïque) */
+        #seat-screen { z-index: 600; background: #000; padding: 24px; }
+        .seat-box { width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+        .seat-box h2 { margin: 0; font-size: 26px; }
+        .seat-sub { margin: 0; color: #999; font-size: 14px; }
+        .seat-fields { display: flex; gap: 12px; }
+        .seat-fields label { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #aaa; text-align: left; }
+        .seat-fields input { font-size: 28px; text-align: center; padding: 12px; border-radius: 12px; border: 1px solid #333; background: #111; color: #fff; text-transform: uppercase; width: 100%; box-sizing: border-box; -webkit-user-select: text; user-select: text; }
+        .seat-photo, .seat-ok, .seat-skip { font-size: 16px; padding: 14px; border-radius: 12px; border: none; }
+        .seat-photo { background: #1c1c1e; color: #fff; border: 1px solid #333; }
+        .seat-ok { background: #fff; color: #000; font-weight: 700; font-size: 18px; }
+        .seat-skip { background: none; color: #777; font-size: 13px; }
+        .seat-msg { min-height: 18px; margin: 0; font-size: 13px; color: #ffcc00; }
     </style>
 </head>
 
@@ -1365,6 +1378,23 @@
                 style="width: 80vw; max-width: 400px; margin-bottom: 20px; display: flex; justify-content: center; align-items: center;">
                 <img id="connect-logo-img" src="" alt="Logo"
                     style="display: none; width: 100%; height: 100%; object-fit: contain; transition: transform 0.2s ease-out;">
+            </div>
+        </div>
+
+        <!-- Écran 1b : Place du spectateur (mosaïque) -->
+        <div id="seat-screen" class="screen">
+            <div class="seat-box">
+                <h2>Votre place</h2>
+                <p class="seat-sub">Pour participer à l'image géante</p>
+                <div class="seat-fields">
+                    <label>Rang<input id="seat-row" autocomplete="off" autocapitalize="characters" maxlength="3"></label>
+                    <label>Siège<input id="seat-num" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off"></label>
+                </div>
+                <button type="button" class="seat-photo" onclick="document.getElementById('seat-file').click()">📷 Photographier mon billet</button>
+                <input id="seat-file" type="file" accept="image/*" capture="environment" style="display:none" onchange="readTicket(this)">
+                <p id="seat-msg" class="seat-msg"></p>
+                <button type="button" class="seat-ok" onclick="saveSeat()">Valider</button>
+                <button type="button" class="seat-skip" onclick="skipSeat()">Je n'ai pas de place numérotée</button>
             </div>
         </div>
 
@@ -1590,7 +1620,7 @@
             // Priority 3: State updates and UI transition
             hasStarted = true;
             document.getElementById('connect-screen').classList.remove('active');
-            document.getElementById('logo-screen').classList.add('active');
+            document.getElementById(needSeat() ? 'seat-screen' : 'logo-screen').classList.add('active');
             log("Expérience démarrée ✓ (Audio Unlocked & FS Requested)");
 
             // Priority 4: NoSleep and Logo UI
@@ -1977,6 +2007,89 @@
             body.addEventListener('transitionend', copy);
             copy();
         })();
+        // === MOSAÏQUE : place du spectateur (rang, siège) ===
+        const SEAT_KEY = 'ccSeat';
+        let mySeat = null, seatSkipped = false;
+        try { mySeat = JSON.parse(localStorage.getItem(SEAT_KEY) || 'null'); seatSkipped = localStorage.getItem(SEAT_KEY + 'Skip') === '1'; } catch (e) { }
+        const mosaicCfg = () => (config.mosaic && config.mosaic.enabled) ? config.mosaic : null;
+        function needSeat() { return !!mosaicCfg() && !mySeat && !seatSkipped && !APERCU; }
+        CCEngine.configure({ getSeat: () => mySeat, getMosaic: mosaicCfg });
+        function rowToNumber(v) {
+            v = String(v || '').trim().toUpperCase();
+            if (/^\d+$/.test(v)) return parseInt(v, 10);
+            if (!/^[A-Z]{1,2}$/.test(v)) return NaN;
+            return v.split('').reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0);
+        }
+        function showSeatScreen() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('seat-screen').classList.add('active');
+        }
+        function leaveSeatScreen() {
+            document.getElementById('seat-screen').classList.remove('active');
+            if (!document.querySelector('.screen.active')) document.getElementById('logo-screen').classList.add('active');
+        }
+        function saveSeat() {
+            const cfg = mosaicCfg() || { rows: 60, seats: 120 };
+            const row = rowToNumber(document.getElementById('seat-row').value);
+            const seat = parseInt(document.getElementById('seat-num').value, 10);
+            const msg = document.getElementById('seat-msg');
+            if (!row || row < 1 || row > cfg.rows) { msg.textContent = 'Rang introuvable : vérifiez votre billet.'; return; }
+            if (!seat || seat < 1 || seat > cfg.seats) { msg.textContent = 'Numéro de siège introuvable.'; return; }
+            mySeat = { row, seat };
+            try { localStorage.setItem(SEAT_KEY, JSON.stringify(mySeat)); } catch (e) { }
+            socket.emit('seat', mySeat);
+            if (navigator.vibrate) navigator.vibrate(20);
+            leaveSeatScreen();
+        }
+        function skipSeat() {
+            seatSkipped = true;
+            try { localStorage.setItem(SEAT_KEY + 'Skip', '1'); } catch (e) { }
+            leaveSeatScreen();
+        }
+        socket.on('connect', () => { if (mySeat) socket.emit('seat', mySeat); });
+        socket.on('state-update', () => {
+            // Mosaïque activée pendant que le public attend : demander la place une fois
+            if (hasStarted && needSeat() && document.getElementById('logo-screen').classList.contains('active')) showSeatScreen();
+        });
+        socket.on('start-sequence', (data) => {
+            (data.routine.steps || []).forEach(st => { if (st && st.active && st.type === 'mosaic' && st.value) CCEngine.preloadMosaic(st.value); });
+        });
+
+        // Lecture du billet (OCR, chargé seulement si on s'en sert)
+        let tesseractLoading = null;
+        function loadTesseract() {
+            if (window.Tesseract) return Promise.resolve();
+            if (!tesseractLoading) tesseractLoading = new Promise((ok, ko) => {
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+                sc.onload = ok; sc.onerror = ko;
+                document.head.appendChild(sc);
+            });
+            return tesseractLoading;
+        }
+        function parseTicket(text) {
+            const t = text.replace(/\s+/g, ' ');
+            const row = t.match(/\b(?:rang(?:[ée]e)?|rg|row|rangee)\s*[:.\-n°#]*\s*([A-Z]{1,2}|\d{1,3})\b/i);
+            const seat = t.match(/\b(?:place|si[eè]ge|fauteuil|seat|pl|fauteuil n)\s*[:.\-n°#]*\s*(\d{1,3})\b/i);
+            return { row: row ? row[1].toUpperCase() : '', seat: seat ? seat[1] : '' };
+        }
+        async function readTicket(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            const msg = document.getElementById('seat-msg');
+            msg.textContent = 'Lecture du billet… (quelques secondes)';
+            try {
+                await loadTesseract();
+                const { data } = await Tesseract.recognize(file, 'fra');
+                const found = parseTicket(data.text || '');
+                if (found.row) document.getElementById('seat-row').value = found.row;
+                if (found.seat) document.getElementById('seat-num').value = found.seat;
+                msg.textContent = (found.row && found.seat) ? 'Vérifiez puis validez ✓' : (found.row || found.seat) ? 'Complétez ce qui manque.' : 'Billet illisible : tapez votre place.';
+            } catch (e) {
+                msg.textContent = 'Lecture impossible : tapez votre place.';
+            }
+        }
     </script>
 </body>
 

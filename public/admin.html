@@ -1846,6 +1846,16 @@
         #settings-panel.peek * { visibility: hidden; }
         #settings-panel.peek .peek-keep, #settings-panel.peek .peek-keep * { visibility: visible; }
         #settings-panel.peek .peek-keep { background: rgba(0,0,0,.75); border-radius: 12px; padding: 10px; }
+        /* Mosaïque */
+        .mosaic-box { margin-top: 18px; padding: 14px; border: 1px solid #333; border-radius: 12px; background: #151515; display: flex; flex-direction: column; gap: 10px; }
+        .mosaic-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+        .mosaic-help { margin: 0; font-size: 11px; color: #888; }
+        .mosaic-grid-fields { display: flex; gap: 10px; }
+        .mosaic-grid-fields label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #aaa; }
+        .mosaic-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ddd; }
+        .mosaic-check input { width: auto; flex: none; margin: 0; }
+        .mosaic-count { font-size: 13px; color: #34c759; font-weight: 600; }
+        .mosaic-canvas { width: 100%; max-width: 360px; align-self: center; border-radius: 6px; image-rendering: pixelated; }
     </style>
 </head>
 
@@ -2003,6 +2013,20 @@
                 <button type="button" id="remote-reset" class="btn btn-secondary" onclick="remoteReset()">↺ Remettre à zéro</button>
             </div>
         <div class="row"><label>Délai d'Entrée (s)</label><input type="number" id="delay-input" value="2" step="0.5">
+        </div>
+        <div class="mosaic-box">
+            <div class="mosaic-head"><b>🧩 Mosaïque géante</b>
+                <label class="switch" style="margin:0;"><input type="checkbox" id="mosaic-enabled"><span class="slider"></span></label></div>
+            <p class="mosaic-help">Activée : chaque spectateur donne sa place (rang, siège) en arrivant. L'étape « Mosaïque » colore ensuite chaque téléphone selon l'image.</p>
+            <div class="mosaic-grid-fields">
+                <label>Rangs<input type="number" id="mosaic-rows" min="1" max="60" value="10"></label>
+                <label>Sièges par rang<input type="number" id="mosaic-seats" min="1" max="120" value="20"></label>
+            </div>
+            <label class="mosaic-check"><input type="checkbox" id="mosaic-letters" checked> Rangs en lettres (A, B, C…)</label>
+            <label class="mosaic-check"><input type="checkbox" id="mosaic-left"> Siège 1 à gauche vu depuis la scène</label>
+            <div class="mosaic-count" id="mosaic-count">0 téléphone placé</div>
+            <canvas id="mosaic-canvas" class="mosaic-canvas"></canvas>
+            <p class="mosaic-help">Vue depuis la scène : 1er rang en bas. Points blancs = téléphones placés.</p>
         </div>
         </div>
 
@@ -2442,6 +2466,14 @@
             state.bgAnim = val('bg-anim-select') || '';
             const persist = document.getElementById('bg-anim-persist-toggle');
             if (persist) state.bgAnimPersist = persist.checked;
+            const mEl = document.getElementById('mosaic-enabled');
+            if (mEl) state.mosaic = {
+                enabled: mEl.checked,
+                rows: Math.min(60, Math.max(1, parseInt(val('mosaic-rows')) || 10)),
+                seats: Math.min(120, Math.max(1, parseInt(val('mosaic-seats')) || 20)),
+                rowLetters: document.getElementById('mosaic-letters').checked,
+                seat1Left: document.getElementById('mosaic-left').checked
+            };
         }
 
         function pushState() {
@@ -2475,7 +2507,7 @@
         function updateSettingsUI() { updateUI(); }
 
         // Tout champ des réglages globaux s'enregistre seul dès qu'on le quitte.
-        const AUTOSAVE_FIELDS = ['delay-input', 'zoom-range', 'blur-range', 'logo-url-input', 'connect-logo-url-input',
+        const AUTOSAVE_FIELDS = ['mosaic-enabled', 'mosaic-rows', 'mosaic-seats', 'mosaic-letters', 'mosaic-left', 'delay-input', 'zoom-range', 'blur-range', 'logo-url-input', 'connect-logo-url-input',
             'admin-connect-logo-url-input', 'redir-url-input', 'connect-tagline-input', 'tagline-input',
             'bg-color-input', 'bg-anim-select', 'bg-anim-persist-toggle'];
         document.addEventListener('DOMContentLoaded', () => {
@@ -2576,7 +2608,7 @@
         // --- Télécommande (onglet Show) ---
 
         // ===================== LOT 4 : frise visuelle (34) + galerie d'effets (37) =====================
-        const STEP_ICONS = { emojis: '🃏', blackout: '⬛', flash: '⚡', torch: '🔦', spotlight: '🔦', scratch: '🪙', blow: '🌬️', typing: '⌨️', shatter: '🔨', iris: '👁️‍🗨️', shuffle: '🔀', reveal: '🎴', revealImage: '🖼️', video: '🎬', words: '🔤', lottie: '🎆', arrow: '⬇', heart: '❤️', countdown: '🔢', dice: '🎲', rippleFromLogo: '〰️', audio: '🔊', text: '📝', pulse: '💓', spiral: '🌀', color: '🎨', number: '🔢', breathing: '🫁', glitch: '⚡', ripple: '〰️', zoom: '🔍', shake: '📣', fade: '🌫️', pause: '⏸', cardFlip: '🎴', slot: '🎰', pinpoint: '🎯', unlock: '🔓', mirror: '🪞', wave: '🌊', sparkle: '✨', fire: '🔥', beat: '🎵', silence: '🔇', staticNoise: '📻', eye: '👁️', puzzle: '🧩', mask: '🎭', crystal: '🔮', snapshot: '📸', starfield: '🌟', 'kinetic-text': '🔠', 'invert-flash': '🦓', 'smoke': '💨', 'word-shuffle': '🌪️', stop: '⏹' };
+        const STEP_ICONS = { emojis: '🃏', blackout: '⬛', flash: '⚡', torch: '🔦', spotlight: '🔦', scratch: '🪙', blow: '🌬️', typing: '⌨️', shatter: '🔨', iris: '👁️‍🗨️', shuffle: '🔀', reveal: '🎴', revealImage: '🖼️', video: '🎬', words: '🔤', lottie: '🎆', arrow: '⬇', heart: '❤️', countdown: '🔢', dice: '🎲', rippleFromLogo: '〰️', audio: '🔊', text: '📝', pulse: '💓', spiral: '🌀', color: '🎨', number: '🔢', breathing: '🫁', glitch: '⚡', ripple: '〰️', zoom: '🔍', shake: '📣', fade: '🌫️', pause: '⏸', cardFlip: '🎴', slot: '🎰', pinpoint: '🎯', unlock: '🔓', mirror: '🪞', wave: '🌊', sparkle: '✨', fire: '🔥', beat: '🎵', silence: '🔇', staticNoise: '📻', eye: '👁️', puzzle: '🧩', mask: '🎭', crystal: '🔮', snapshot: '📸', starfield: '🌟', 'kinetic-text': '🔠', 'invert-flash': '🦓', 'smoke': '💨', 'word-shuffle': '🌪️', stop: '⏹', mosaic: '🧩' };
         const TL_COLORS = { audio: '#34c759', video: '#ff453a', blackout: '#3a3a3c', torch: '#e5e5ea', flash: '#e5e5ea', heartbeat: '#ff2d55',
             shatter: '#af52de', typing: '#ff9f0a', words: '#ff9f0a', reveal: '#ff9f0a', cardFlip: '#ff9f0a', shuffle: '#ff9f0a', iris: '#5e5ce6',
             blow: '#32ade6', scratch: '#8e8e93', spotlight: '#8e8e93', color: '#ffcc00', text: '#64d2ff', 'kinetic-text': '#64d2ff', 'word-shuffle': '#64d2ff',
@@ -2702,7 +2734,7 @@
             ['fade', 'Fondu', 'Lumière', ''], ['iris', 'Iris (transition)', 'Lumière', ''], ['pulse', 'Pulsation', 'Lumière', ''],
             ['breathing', 'Respiration', 'Lumière', ''], ['beat', 'Battement', 'Lumière', ''],
             ['spotlight', 'Spotlight (au doigt)', 'Interaction', ''], ['scratch', 'Carte à gratter', 'Interaction', ''],
-            ['blow', 'Souffle (micro)', 'Interaction', ''], ['pinpoint', 'Cible', 'Interaction', 'X,Y (ex : 50,50)'], ['unlock', 'Déverrouillage', 'Interaction', ''],
+            ['mosaic', 'Mosaïque géante (places)', 'Interaction', 'Image : envoyez-la dans le réglage de l\'étape'], ['blow', 'Souffle (micro)', 'Interaction', ''], ['pinpoint', 'Cible', 'Interaction', 'X,Y (ex : 50,50)'], ['unlock', 'Déverrouillage', 'Interaction', ''],
             ['spiral', 'Spirale', 'Ambiance', ''], ['ripple', 'Onde', 'Ambiance', ''], ['rippleFromLogo', 'Onde depuis le logo', 'Ambiance', ''],
             ['wave', 'Vague', 'Ambiance', ''], ['sparkle', 'Étincelles', 'Ambiance', ''], ['fire', 'Feu', 'Ambiance', ''],
             ['smoke', 'Fumée', 'Ambiance', ''], ['starfield', 'Étoiles', 'Ambiance', ''], ['staticNoise', 'Neige TV', 'Ambiance', ''],
@@ -2813,6 +2845,51 @@
                 r.addEventListener('change', off);
             });
         });
+
+
+        // ===================== Mosaïque : aperçu des places =====================
+        let seatMap = [];
+        socket.on('seat-map', (seats) => { seatMap = Array.isArray(seats) ? seats : []; drawMosaicPreview(); });
+        socket.on('state-update', () => { if (adminToken) socket.emit('seat-map'); });
+        let mosaicImgCache = { url: null, img: null };
+        function mosaicImageUrl() {
+            const r = state.routines && state.routines[state.activeRoutineIndex];
+            const st = r && r.steps.find(s => s.type === 'mosaic' && s.value);
+            return st ? st.value : '';
+        }
+        function drawMosaicPreview() {
+            const c = document.getElementById('mosaic-canvas');
+            if (!c) return;
+            const m = state.mosaic || { rows: 10, seats: 20, seat1Left: false };
+            const cell = Math.max(4, Math.floor(300 / Math.max(m.seats, m.rows)));
+            c.width = m.seats * cell; c.height = m.rows * cell;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#111'; ctx.fillRect(0, 0, c.width, c.height);
+            const url = mosaicImageUrl();
+            const paintSeats = () => {
+                ctx.fillStyle = '#fff';
+                seatMap.forEach(([row, seat]) => {
+                    if (row > m.rows || seat > m.seats) return;
+                    const x = (m.seat1Left ? seat - 1 : m.seats - seat) * cell, y = (m.rows - row) * cell;
+                    ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, Math.max(1.5, cell / 4), 0, 7); ctx.fill();
+                });
+                document.getElementById('mosaic-count').textContent = seatMap.length + ' téléphone' + (seatMap.length > 1 ? 's' : '') + ' placé' + (seatMap.length > 1 ? 's' : '') + ' sur ' + (m.rows * m.seats) + ' places';
+            };
+            const paintImage = (img) => {
+                // image réduite à la grille, comme sur les téléphones
+                const t = document.createElement('canvas'); t.width = m.seats; t.height = m.rows;
+                const tc = t.getContext('2d'); tc.imageSmoothingQuality = 'high'; tc.drawImage(img, 0, 0, m.seats, m.rows);
+                ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.85; ctx.drawImage(t, 0, 0, c.width, c.height); ctx.globalAlpha = 1;
+            };
+            if (url && mosaicImgCache.url === url && mosaicImgCache.img) paintImage(mosaicImgCache.img);
+            else if (url && mosaicImgCache.url !== url) {
+                mosaicImgCache = { url, img: null };
+                const im = new Image();
+                im.onload = () => { mosaicImgCache.img = im; drawMosaicPreview(); };
+                im.src = /^https?:\/\//i.test(url) && !url.startsWith(location.origin) ? '/mosaic-src?u=' + encodeURIComponent(url) : url;
+            }
+            paintSeats();
+        }
 
         let currentRun = null;       // { routine, targetTime } de la séquence en cours
         let resetArmedUntil = 0;
@@ -3091,6 +3168,15 @@
 
             document.getElementById('delay-input').value = state.sequenceDelay || 2;
             document.getElementById('zoom-range').value = state.logoZoom || 100;
+            if (document.getElementById('mosaic-enabled') && document.activeElement && !document.activeElement.id.startsWith('mosaic-')) {
+                const m = state.mosaic || { enabled: false, rows: 10, seats: 20, rowLetters: true, seat1Left: false };
+                document.getElementById('mosaic-enabled').checked = !!m.enabled;
+                document.getElementById('mosaic-rows').value = m.rows;
+                document.getElementById('mosaic-seats').value = m.seats;
+                document.getElementById('mosaic-letters').checked = m.rowLetters !== false;
+                document.getElementById('mosaic-left').checked = !!m.seat1Left;
+            }
+            drawMosaicPreview();
             document.getElementById('zoom-val').innerText = state.logoZoom || 100;
             if (document.getElementById('blur-range')) {
                 document.getElementById('blur-range').value = state.logoBlur || 0;
@@ -3472,6 +3558,7 @@ Voici ce que je veux : `;
                             <option value="words">🔤 Words</option>
                             <option value="zoom">🔍 Zoom</option>
                             <option value="stop">⏹ Stop</option>
+                            <option value="mosaic">🧩 Mosaïque</option>
                         </select>
                     </div>
                     <label>Durée</label>
@@ -3603,6 +3690,16 @@ Voici ce que je veux : `;
                     <label>Durée Fade (ms)</label>
                     <input id="edit-fadeMs" type="number" value="${step.fadeMs || 2000}">
                     <p style="font-size:11px;color:#f39c12;margin-top:5px;">💡 Mettre la <b>Durée</b> (en haut) à <b>0</b> pour que la musique se lance et passe tout de suite à la suite.</p>
+                `;
+            } else if (step.type === 'mosaic') {
+                extraFields = `
+                    <label>Image de la mosaïque</label>
+                    <div style="display:flex;gap:6px;">
+                        <input id="edit-mosaic-img" type="text" value="${step.value || ''}" placeholder="Envoyer une image →" style="flex:1;">
+                        <button type="button" class="btn btn-secondary" style="width:auto;padding:0 12px;" onclick="document.getElementById('edit-mosaic-file').click()">📤</button>
+                        <input id="edit-mosaic-file" type="file" accept="image/*" style="display:none" onchange="handleFileUpload(this, 'edit-mosaic-img').then(() => commitStep(editingStepIdx))">
+                    </div>
+                    <p style="font-size:11px;color:#999;margin-top:5px;">Chaque téléphone affiche la couleur de sa place. Image simple et contrastée (logo, cœur, lettre). Réglage des rangs : onglet Show.</p>
                 `;
             } else if (step.type === 'revealImage') {
                 extraFields = `
@@ -3842,6 +3939,9 @@ Voici ce que je veux : `;
                 step.startVol = parseFloat(document.getElementById('edit-startVol').value);
                 step.endVol = parseFloat(document.getElementById('edit-endVol').value);
                 step.fadeMs = parseInt(document.getElementById('edit-fadeMs').value);
+            } else if (step.type === 'mosaic') {
+                const mi = document.getElementById('edit-mosaic-img');
+                if (mi) step.value = mi.value.trim();
             } else if (step.type === 'revealImage') {
                 step.value = document.getElementById('edit-final-img').value;
                 const shuffleImgs = document.getElementById('edit-shuffle-imgs').value;

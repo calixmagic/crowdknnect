@@ -2,7 +2,7 @@
    et l'aperçu admin (admin.html). Une seule source : corriger ici corrige les deux. */
 (function () {
     'use strict';
-    const opts = { log: function () {}, playTick: function () {}, preview: false };
+    const opts = { log: function () {}, playTick: function () {}, preview: false, getSeat: () => null, getMosaic: () => null };
     function log(msg) { opts.log(msg); }
     function playTickSound() { try { opts.playTick(); } catch (e) { } }
     // En aperçu admin : pas de vibration.
@@ -551,6 +551,28 @@
                     revealImgDiv.innerHTML = `<img src="${finalImg}" style="max-width:90%;max-height:90%;object-fit:contain;border-radius:12px;box-shadow:0 0 40px rgba(255,255,255,0.5);">`;
                 }
                 break;
+            case 'mosaic': {
+                // Chaque téléphone affiche la couleur de SA case de l'image (rang, siège).
+                const url = step.value || '';
+                const seat = opts.getSeat();
+                const grid = opts.getMosaic();
+                if (opts.preview || !seat || !grid || !url) {
+                    // Aperçu (ou spectateur sans place) : l'image entière
+                    if (url && mediaImg.getAttribute('src') !== url) mediaImg.src = url;
+                    mediaImg.style.display = url ? 'block' : 'none';
+                    if (!url) { emojiDiv.innerText = '🧩'; emojiDiv.style.display = 'block'; }
+                    break;
+                }
+                const ov = document.getElementById('color-overlay');
+                if (!step._mosaic) {
+                    step._mosaic = { color: '#000' };
+                    mosaicColor(url, seat, grid).then(c => { step._mosaic.color = c; }).catch(() => { });
+                }
+                ov.style.display = 'block';
+                ov.style.opacity = '1';
+                ov.style.background = step._mosaic.color;
+                break;
+            }
             case 'spotlight':
                 const spotOverlay = document.getElementById('spotlight-overlay');
                 spotOverlay.style.display = 'block';
@@ -846,6 +868,37 @@
         }
     }
 
+    // ---- Mosaïque : couleur moyenne de la case (rang, siège) de l'image ----
+    // Vu depuis la scène : rang 1 = bas de l'image. Siège 1 à gauche ou à droite selon le réglage.
+    const mosaicImages = new Map();
+    function mosaicSrc(url) {
+        return /^https?:\/\//i.test(url) && !url.startsWith(location.origin) ? '/mosaic-src?u=' + encodeURIComponent(url) : url;
+    }
+    function loadMosaicImage(url) {
+        if (!mosaicImages.has(url)) {
+            mosaicImages.set(url, new Promise((ok, ko) => {
+                const im = new Image();
+                im.onload = () => ok(im); im.onerror = ko;
+                im.src = mosaicSrc(url);
+            }));
+        }
+        return mosaicImages.get(url);
+    }
+    function mosaicColor(url, seat, grid) {
+        return loadMosaicImage(url).then(im => {
+            const c = document.createElement('canvas');
+            c.width = grid.seats; c.height = grid.rows;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(im, 0, 0, grid.seats, grid.rows);
+            const x = grid.seat1Left ? seat.seat - 1 : grid.seats - seat.seat;
+            const y = grid.rows - seat.row;
+            if (x < 0 || y < 0 || x >= grid.seats || y >= grid.rows) return '#000';
+            const d = ctx.getImageData(x, y, 1, 1).data;
+            return `rgb(${d[0]},${d[1]},${d[2]})`;
+        });
+    }
+
     // Identifiant de la séquence en cours : un nouveau lancement ou stop() arrête l'ancienne boucle.
     let activeRunId = 0;
 
@@ -910,6 +963,6 @@
     window.CCEngine = {
         configure: function (o) { Object.assign(opts, o || {}); },
         run: run, stop: stop, isRunning: isRunning,
-        renderStep: renderStep, clearStepLayers: clearStepLayers
+        renderStep: renderStep, clearStepLayers: clearStepLayers, preloadMosaic: (url) => loadMosaicImage(url).catch(() => { })
     };
 })();
