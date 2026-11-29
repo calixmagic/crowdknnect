@@ -1793,6 +1793,54 @@
         #engine-floating > * { pointer-events: none; }
         #engine-floating > #spotlight-overlay, #engine-floating > #scratch-canvas { pointer-events: auto; }
         @keyframes pulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0.4); } 70% { transform: scale(1.05); box-shadow: 0 0 0 12px rgba(255,255,255,0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
+        /* Lot 4 : frise + galerie d'effets */
+        .tl { margin-bottom: 15px; }
+        .tl-head { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: #888; margin-bottom: 6px; }
+        .tl-head b { color: #fff; font-size: 12px; white-space: nowrap; }
+        .tl-track { position: relative; display: flex; gap: 2px; height: 54px; background: #111; border: 1px solid #333; border-radius: 10px; padding: 3px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+        .tl-block { position: relative; flex-basis: 0; min-width: 30px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: grab; color: #000; overflow: hidden; transition: box-shadow .15s; }
+        .tl-block.off { opacity: .3; background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0,0,0,.35) 6px 12px) !important; }
+        .tl-block.dragging { z-index: 3; opacity: .85; box-shadow: 0 6px 18px rgba(0,0,0,.6); cursor: grabbing; }
+        .tl-block.drop-here { box-shadow: inset 3px 0 0 #fff; }
+        .tl-block.drop-after { box-shadow: inset -3px 0 0 #fff; }
+        .tl-block.resizing { box-shadow: inset 0 0 0 2px #fff; }
+        .tl-ico { font-size: 16px; line-height: 1; }
+        .tl-dur { font-size: 10px; font-weight: 700; margin-top: 2px; text-shadow: 0 0 3px rgba(255,255,255,.5); }
+        .tl-grip { position: absolute; top: 0; right: 0; width: 12px; height: 100%; cursor: ew-resize; touch-action: none; background: linear-gradient(90deg, transparent, rgba(0,0,0,.35)); }
+        .tl-grip::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 5px; width: 2px; border-radius: 1px; background: rgba(0,0,0,.55); }
+        .tl-playhead { display: none; position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 6px #fff; pointer-events: none; z-index: 4; }
+        .effect-pick { width: 100%; padding: 12px; border-radius: 8px; border: 1px dashed #0a84ff; background: rgba(10,132,255,.12); color: #fff; font-size: 15px; font-weight: 600; text-align: left; }
+        .effect-pick small { color: #8ab4ff; font-weight: 400; }
+        #fx-gallery { display: none; position: fixed; inset: 0; z-index: 2147483000; background: rgba(0,0,0,.7); align-items: center; justify-content: center; padding: 12px; }
+        #fx-gallery.open { display: flex; }
+        .fx-box { width: 100%; max-width: 860px; max-height: 92vh; display: flex; flex-direction: column; background: #1c1c1e; border: 1px solid #333; border-radius: 14px; overflow: hidden; }
+        .fx-top { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid #333; }
+        .fx-top input { flex: 1; margin: 0; font-size: 16px; }
+        .fx-close { width: 40px; border: none; border-radius: 8px; background: #2c2c2e; color: #fff; font-size: 22px; }
+        .fx-fams { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid #2c2c2e; }
+        .fx-fam { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid #3a3a3c; background: transparent; color: #ddd; font-size: 13px; }
+        .fx-fam.on { background: #fff; color: #000; border-color: #fff; }
+        .fx-body { display: flex; gap: 12px; padding: 12px; min-height: 0; flex: 1; }
+        .fx-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; overflow-y: auto; align-content: start; }
+        .fx-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 10px; border: 1px solid #333; background: #2c2c2e; color: #fff; font-size: 12px; line-height: 1.2; }
+        .fx-tile.sel { border-color: #0a84ff; background: rgba(10,132,255,.2); }
+        .fx-ico { font-size: 24px; }
+        .fx-empty { color: #888; font-size: 13px; }
+        .fx-side { width: 200px; flex: none; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        .fx-phone { width: 180px; height: 320px; border-radius: 22px; border: 3px solid #3a3a3c; overflow: hidden; background: #000; position: relative; }
+        .fx-phone iframe { width: 360px; height: 640px; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; }
+        .fx-info { font-size: 13px; color: #ddd; text-align: center; min-height: 40px; }
+        .fx-info small { color: #999; }
+        .fx-use { width: 100%; padding: 12px; border: none; border-radius: 10px; background: #0a84ff; color: #fff; font-weight: 700; font-size: 15px; }
+        .fx-use:disabled { opacity: .4; }
+        @media (max-width: 640px) {
+            .fx-body { flex-direction: column-reverse; }
+            .fx-side { width: 100%; flex-direction: row; align-items: center; }
+            .fx-phone { width: 108px; height: 192px; border-radius: 14px; flex: none; }
+            .fx-phone iframe { transform: scale(.3); }
+            .fx-side > div:not(.fx-phone), .fx-use { flex: 1; }
+            .fx-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+        }
     </style>
 </head>
 
@@ -1966,9 +2014,7 @@
                 onchange="saveRoutineTags()">
         </div>
 
-        <div id="routine-timeline"
-            style="display:none; height:12px; background:#222; border-radius:10px; overflow:hidden; margin-bottom:15px; border:1px solid #333;">
-        </div>
+        <div id="routine-timeline" class="tl" style="display:none;"></div>
 
         <div class="section-title">Étapes de la séquence <span class="add-link" onclick="showAddStepForm()">+
                 Ajouter</span><span class="guide-toggle" onclick="toggleGuide()">❓ Guide</span></div>
@@ -2523,12 +2569,225 @@
         }
 
         // --- Télécommande (onglet Show) ---
+
+        // ===================== LOT 4 : frise visuelle (34) + galerie d'effets (37) =====================
+        const STEP_ICONS = { emojis: '🃏', blackout: '⬛', flash: '⚡', torch: '🔦', spotlight: '🔦', scratch: '🪙', blow: '🌬️', typing: '⌨️', shatter: '🔨', iris: '👁️‍🗨️', shuffle: '🔀', reveal: '🎴', revealImage: '🖼️', video: '🎬', words: '🔤', lottie: '🎆', arrow: '⬇', heart: '❤️', countdown: '🔢', dice: '🎲', rippleFromLogo: '〰️', audio: '🔊', text: '📝', pulse: '💓', spiral: '🌀', color: '🎨', number: '🔢', breathing: '🫁', glitch: '⚡', ripple: '〰️', zoom: '🔍', shake: '📣', fade: '🌫️', pause: '⏸', cardFlip: '🎴', slot: '🎰', pinpoint: '🎯', unlock: '🔓', mirror: '🪞', wave: '🌊', sparkle: '✨', fire: '🔥', beat: '🎵', silence: '🔇', staticNoise: '📻', eye: '👁️', puzzle: '🧩', mask: '🎭', crystal: '🔮', snapshot: '📸', starfield: '🌟', 'kinetic-text': '🔠', 'invert-flash': '🦓', 'smoke': '💨', 'word-shuffle': '🌪️', stop: '⏹' };
+        const TL_COLORS = { audio: '#34c759', video: '#ff453a', blackout: '#3a3a3c', torch: '#e5e5ea', flash: '#e5e5ea', heartbeat: '#ff2d55',
+            shatter: '#af52de', typing: '#ff9f0a', words: '#ff9f0a', reveal: '#ff9f0a', cardFlip: '#ff9f0a', shuffle: '#ff9f0a', iris: '#5e5ce6',
+            blow: '#32ade6', scratch: '#8e8e93', spotlight: '#8e8e93', color: '#ffcc00', text: '#64d2ff', 'kinetic-text': '#64d2ff', 'word-shuffle': '#64d2ff',
+            pause: '#48484a', stop: '#48484a' };
+        const TL_SNAP = 500, TL_MIN = 500, TL_MAX = 120000;
+
+        function renderTimeline(routine) {
+            const el = document.getElementById('routine-timeline');
+            if (!el) return;
+            const steps = routine.steps || [];
+            if (!steps.length) { el.style.display = 'none'; return; }
+            const total = steps.filter(s => s.active).reduce((t, s) => t + (parseInt(s.duration) || 0), 0);
+            el.style.display = 'block';
+            el.innerHTML = `<div class="tl-head"><span>Frise · touche un bloc pour le régler, glisse-le pour le déplacer, tire son bord droit pour changer sa durée</span><b>${fmtSec(total / 1000)} s</b></div>
+                <div class="tl-track" id="tl-track">${steps.map((s, i) => {
+                    const d = Math.max(TL_MIN, parseInt(s.duration) || 0);
+                    return `<div class="tl-block${s.active ? '' : ' off'}" data-idx="${i}" style="flex-grow:${d};background:${TL_COLORS[s.type] || '#0a84ff'}" title="${s.type} · ${fmtSec(d / 1000)} s">
+                        <span class="tl-ico">${STEP_ICONS[s.type] || '▶'}</span><span class="tl-dur">${fmtSec(d / 1000)}</span><span class="tl-grip" aria-label="Changer la durée"></span></div>`;
+                }).join('')}<div class="tl-playhead" id="tl-playhead"></div></div>`;
+            bindTimeline(el.querySelector('.tl-track'));
+        }
+
+        function bindTimeline(track) {
+            let drag = null;
+            track.addEventListener('pointerdown', (e) => {
+                const block = e.target.closest('.tl-block');
+                if (!block) return;
+                const idx = +block.dataset.idx;
+                const step = state.routines[state.activeRoutineIndex].steps[idx];
+                drag = { idx, block, step, x0: e.clientX, mode: e.target.classList.contains('tl-grip') ? 'resize' : 'pending',
+                    dur0: Math.max(TL_MIN, parseInt(step.duration) || 0), pxPerMs: block.offsetWidth / Math.max(TL_MIN, parseInt(step.duration) || 0) };
+                track.setPointerCapture(e.pointerId);
+                if (drag.mode === 'resize') { block.classList.add('resizing'); e.preventDefault(); }
+            });
+            track.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x0;
+                if (drag.mode === 'resize') {
+                    let d = Math.round((drag.dur0 + dx / drag.pxPerMs) / TL_SNAP) * TL_SNAP;
+                    d = Math.min(TL_MAX, Math.max(TL_MIN, d));
+                    drag.newDur = d;
+                    drag.block.style.flexGrow = d;
+                    drag.block.querySelector('.tl-dur').textContent = fmtSec(d / 1000);
+                    return;
+                }
+                if (drag.mode === 'pending' && Math.abs(dx) > 8) { drag.mode = 'move'; drag.block.classList.add('dragging'); }
+                if (drag.mode === 'move') {
+                    drag.block.style.transform = `translateX(${dx}px)`;
+                    const blocks = [...track.querySelectorAll('.tl-block')];
+                    // Nouvelle place = nombre d'autres blocs dont le milieu est à gauche du doigt
+                    const others = blocks.filter((b, i) => i !== drag.idx);
+                    const target = others.filter(b => { const r = b.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; }).length;
+                    drag.target = target;
+                    others.forEach((b, i) => b.classList.toggle('drop-here', i === target));
+                    if (target >= others.length && others.length) others[others.length - 1].classList.add('drop-after');
+                    else others.forEach(b => b.classList.remove('drop-after'));
+                }
+            });
+            const end = () => {
+                if (!drag) return;
+                const d = drag; drag = null;
+                const steps = state.routines[state.activeRoutineIndex].steps;
+                if (d.mode === 'resize') {
+                    if (d.newDur && d.newDur !== (parseInt(d.step.duration) || 0)) {
+                        d.step.duration = d.newDur;
+                        scheduleSave(0);
+                    }
+                    renderSteps();
+                } else if (d.mode === 'move') {
+                    if (d.target !== undefined && d.target !== d.idx) {
+                        const [moved] = steps.splice(d.idx, 1);
+                        steps.splice(d.target, 0, moved);
+                        scheduleSave(0);
+                        notify('Étape déplacée');
+                    }
+                    renderSteps();
+                } else {
+                    editStep(d.idx);
+                    const item = document.querySelector(`#steps-list .step-item[data-idx="${d.idx}"]`);
+                    if (item) item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            };
+            track.addEventListener('pointerup', end);
+            track.addEventListener('pointercancel', () => { drag = null; renderSteps(); });
+        }
+
+        // Curseur de lecture sur la frise pendant une séquence de la routine affichée
+        function updatePlayhead() {
+            const ph = document.getElementById('tl-playhead');
+            if (!ph) return;
+            const routine = state.routines && state.routines[state.activeRoutineIndex];
+            const elapsed = currentRun ? serverNow() - currentRun.targetTime : -1;
+            if (!routine || !currentRun || currentRun.routine.name !== routine.name || elapsed < 0) { ph.style.display = 'none'; return; }
+            const blocks = document.querySelectorAll('#tl-track .tl-block');
+            let acc = 0;
+            for (let i = 0; i < routine.steps.length; i++) {
+                const s = routine.steps[i];
+                if (!s.active || !blocks[i]) continue;
+                const d = Math.max(0, parseInt(s.duration) || 0);
+                if (elapsed < acc + d) {
+                    ph.style.left = (blocks[i].offsetLeft + blocks[i].offsetWidth * ((elapsed - acc) / (d || 1))) + 'px';
+                    ph.style.display = 'block';
+                    return;
+                }
+                acc += d;
+            }
+            ph.style.display = 'none';
+        }
+
+        // ---- Galerie d'effets ----
+        // [type, nom, famille, à renseigner]
+        const EFFECTS = [
+            ['shuffle', 'Mélange de cartes', 'Cartes', ''], ['reveal', 'Révélation de carte', 'Cartes', 'Carte (ex : KH, AS)'],
+            ['cardFlip', 'Carte qui se retourne', 'Cartes', 'Carte'], ['revealImage', 'Révélation d\'image', 'Cartes', 'URL image'],
+            ['emojis', 'Emojis', 'Cartes', ''], ['dice', 'Dé', 'Cartes', ''],
+            ['text', 'Texte', 'Texte', 'Texte à afficher'], ['kinetic-text', 'Texte animé', 'Texte', 'Mot / texte rebondissant'],
+            ['word-shuffle', 'Mots rapides', 'Texte', 'Mots séparés par des virgules'], ['words', 'Mots', 'Texte', 'Mot final'],
+            ['typing', 'Machine à écrire (haptique)', 'Texte', ''], ['glitch', 'Glitch', 'Texte', 'Message glitch'],
+            ['number', 'Nombre', 'Texte', 'Nombre final'], ['countdown', 'Compte à rebours', 'Texte', 'Départ (ex : 3)'],
+            ['slot', 'Machine à sous', 'Texte', 'Résultat (⭐⭐⭐)'],
+            ['blackout', 'Écran noir', 'Lumière', ''], ['torch', 'Lampe torche (écran blanc)', 'Lumière', ''],
+            ['flash', 'Flash', 'Lumière', ''], ['invert-flash', 'Flash négatif', 'Lumière', ''], ['color', 'Couleur', 'Lumière', 'Code couleur (#ff0000)'],
+            ['fade', 'Fondu', 'Lumière', ''], ['iris', 'Iris (transition)', 'Lumière', ''], ['pulse', 'Pulsation', 'Lumière', ''],
+            ['breathing', 'Respiration', 'Lumière', ''], ['beat', 'Battement', 'Lumière', ''],
+            ['spotlight', 'Spotlight (au doigt)', 'Interaction', ''], ['scratch', 'Carte à gratter', 'Interaction', ''],
+            ['blow', 'Souffle (micro)', 'Interaction', ''], ['pinpoint', 'Cible', 'Interaction', 'X,Y (ex : 50,50)'], ['unlock', 'Déverrouillage', 'Interaction', ''],
+            ['spiral', 'Spirale', 'Ambiance', ''], ['ripple', 'Onde', 'Ambiance', ''], ['rippleFromLogo', 'Onde depuis le logo', 'Ambiance', ''],
+            ['wave', 'Vague', 'Ambiance', ''], ['sparkle', 'Étincelles', 'Ambiance', ''], ['fire', 'Feu', 'Ambiance', ''],
+            ['smoke', 'Fumée', 'Ambiance', ''], ['starfield', 'Étoiles', 'Ambiance', ''], ['staticNoise', 'Neige TV', 'Ambiance', ''],
+            ['zoom', 'Zoom', 'Ambiance', ''], ['shake', 'Secousse', 'Ambiance', ''], ['mirror', 'Miroir', 'Ambiance', ''],
+            ['shatter', 'Verre brisé', 'Ambiance', ''], ['crystal', 'Boule de cristal', 'Ambiance', ''], ['eye', 'Œil', 'Ambiance', ''],
+            ['mask', 'Masque', 'Ambiance', ''], ['puzzle', 'Puzzle', 'Ambiance', ''], ['heart', 'Cœur', 'Ambiance', ''],
+            ['snapshot', 'Photo', 'Ambiance', ''], ['arrow', 'Flèche', 'Ambiance', ''],
+            ['audio', 'Son', 'Son et vidéo', 'URL audio (audio/fichier.mp3)'], ['video', 'Vidéo', 'Son et vidéo', 'URL vidéo (videos/fichier.mp4)'],
+            ['heartbeat', 'Battement de cœur (haptique)', 'Son et vidéo', ''], ['silence', 'Silence', 'Son et vidéo', ''],
+            ['pause', 'Pause', 'Contrôle', ''], ['stop', 'Stop (efface l\'écran)', 'Contrôle', '']
+        ];
+        const EFFECT_SAMPLE = { reveal: 'AS', cardFlip: 'cards/AS.webp', text: 'Bonjour', 'kinetic-text': 'MAGIE', words: 'MAGIE',
+            'word-shuffle': 'Synergie,Croissance,Innovation,Leadership', glitch: 'MAGIE', number: '7', countdown: '3', slot: '⭐⭐⭐', color: '#a3195b' };
+        let galleryPick = null, galleryFamily = 'Tous';
+
+        function openEffectGallery() {
+            let m = document.getElementById('fx-gallery');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'fx-gallery';
+                m.innerHTML = `<div class="fx-box" role="dialog" aria-label="Choisir un effet">
+                    <div class="fx-top"><input id="fx-search" type="search" placeholder="Rechercher un effet…" autocomplete="off">
+                        <button type="button" class="fx-close" onclick="closeEffectGallery()" aria-label="Fermer">×</button></div>
+                    <div class="fx-fams" id="fx-fams"></div>
+                    <div class="fx-body"><div class="fx-grid" id="fx-grid"></div>
+                        <div class="fx-side"><div class="fx-phone"><iframe id="fx-frame" title="Aperçu" src="/?apercu"></iframe></div>
+                            <div id="fx-info" class="fx-info">Touche un effet pour le voir.</div>
+                            <button type="button" id="fx-use" class="fx-use" disabled onclick="useEffect()">Utiliser cet effet</button></div></div></div>`;
+                document.body.appendChild(m);
+                m.addEventListener('click', (e) => { if (e.target === m) closeEffectGallery(); });
+                document.getElementById('fx-search').addEventListener('input', renderEffectGrid);
+                window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.apercuReady && galleryPick) sendPreview(galleryPick); });
+            }
+            const cur = document.getElementById('new-step-type');
+            galleryPick = cur ? cur.value : null;
+            document.getElementById('fx-search').value = '';
+            m.classList.add('open');
+            renderEffectGrid();
+            if (galleryPick) pickEffect(galleryPick);
+        }
+        function closeEffectGallery() {
+            const m = document.getElementById('fx-gallery');
+            if (!m) return;
+            m.classList.remove('open');
+            const f = document.getElementById('fx-frame');
+            if (f && f.contentWindow) f.contentWindow.postMessage({ apercuStep: null }, location.origin);
+        }
+        function renderEffectGrid() {
+            const q = (document.getElementById('fx-search').value || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+            const fams = ['Tous', ...new Set(EFFECTS.map(e => e[2]))];
+            document.getElementById('fx-fams').innerHTML = fams.map(f => `<button type="button" class="fx-fam${f === galleryFamily ? ' on' : ''}" onclick="galleryFamily='${f}';renderEffectGrid()">${f}</button>`).join('');
+            const list = EFFECTS.filter(e => (galleryFamily === 'Tous' || e[2] === galleryFamily) &&
+                (!q || (e[0] + ' ' + e[1] + ' ' + e[2]).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
+            document.getElementById('fx-grid').innerHTML = list.length ? list.map(e => `<button type="button" class="fx-tile${e[0] === galleryPick ? ' sel' : ''}" data-type="${e[0]}" onclick="pickEffect('${e[0]}')">
+                <span class="fx-ico">${STEP_ICONS[e[0]] || '▶'}</span><span class="fx-name">${e[1]}</span></button>`).join('') : '<p class="fx-empty">Aucun effet ne correspond.</p>';
+        }
+        function sendPreview(type) {
+            const f = document.getElementById('fx-frame');
+            if (!f || !f.contentWindow) return;
+            const step = { type, duration: 3000 };
+            if (EFFECT_SAMPLE[type]) step.value = EFFECT_SAMPLE[type];
+            f.contentWindow.postMessage({ apercuStep: step }, location.origin);
+        }
+        function pickEffect(type) {
+            galleryPick = type;
+            const e = EFFECTS.find(x => x[0] === type);
+            document.querySelectorAll('#fx-grid .fx-tile').forEach(t => t.classList.toggle('sel', t.dataset.type === type));
+            document.getElementById('fx-info').innerHTML = e ? `<b>${STEP_ICONS[type] || ''} ${e[1]}</b>${e[3] ? '<br><small>À renseigner : ' + e[3] + '</small>' : ''}${['audio', 'video', 'revealImage'].includes(type) ? '<br><small>L\'aperçu a besoin d\'un fichier : il reste vide ici.</small>' : ''}` : type;
+            document.getElementById('fx-use').disabled = false;
+            sendPreview(type);
+        }
+        function useEffect() {
+            if (!galleryPick) return;
+            const sel = document.getElementById('new-step-type');
+            if (sel) { sel.value = galleryPick; updateNewStepPlaceholder(); }
+            const e = EFFECTS.find(x => x[0] === galleryPick);
+            const btn = document.getElementById('new-step-pick');
+            if (btn) btn.innerHTML = `${STEP_ICONS[galleryPick] || ''} ${e ? e[1] : galleryPick} <small>· changer</small>`;
+            closeEffectGallery();
+            const v = document.getElementById('new-step-value');
+            if (v && e && e[3]) v.focus();
+        }
+
         let currentRun = null;       // { routine, targetTime } de la séquence en cours
         let resetArmedUntil = 0;
 
         function serverNow() { return Date.now() + serverOffset; }
 
         function refreshRemote() {
+            updatePlayhead();
             const routine = state.routines && state.routines[state.activeRoutineIndex];
             const nameEl = document.getElementById('remote-routine');
             if (!nameEl) return;
@@ -2947,34 +3206,9 @@
 
             if (state.debug) console.log(`[Render] Rendering ${routine.steps.length} steps. Scroll: ${currentScroll}`);
 
-            // --- TIMELINE LOGIC ---
-            let totalDuration = 0;
-            routine.steps.forEach(s => totalDuration += (parseInt(s.duration) || 0));
-            const timelineEl = document.getElementById('routine-timeline');
-            if (timelineEl) {
-                if (totalDuration > 0 && routine.steps.length > 0) {
-                    const colors = {
-                        'audio': '#34c759', 'video': '#ff453a', 'blackout': '#000', 'torch': '#fff',
-                        'flash': '#fff', 'heartbeat': '#ff2d55', 'shatter': '#af52de', 'typing': '#ff9f0a',
-                        'words': '#ff9f0a', 'reveal': '#ff9f0a', 'iris': '#5e5ce6', 'blow': '#32ade6',
-                        'scratch': '#8a8a8e', 'color': '#ffcc00'
-                    };
-                    const defaultColor = '#0a84ff';
+            renderTimeline(routine);
 
-                    timelineEl.innerHTML = routine.steps.map(s => {
-                        const dur = parseInt(s.duration) || 0;
-                        if (dur <= 0) return '';
-                        const pct = (dur / totalDuration) * 100;
-                        const bgColor = colors[s.type] || defaultColor;
-                        return `<div style="width:${pct}%; background:${bgColor}; height:100%; border-right:1px solid #111;" title="${s.type.toUpperCase()}: ${dur}ms"></div>`;
-                    }).join('');
-                    timelineEl.style.display = 'flex';
-                } else {
-                    timelineEl.style.display = 'none';
-                }
-            }
-
-            const icons = { emojis: '🃏', blackout: '⬛', flash: '⚡', torch: '🔦', spotlight: '🔦', scratch: '🪙', blow: '🌬️', typing: '⌨️', shatter: '🔨', iris: '👁️‍🗨️', shuffle: '🔀', reveal: '🎴', revealImage: '🖼️', video: '🎬', words: '🔤', lottie: '🎆', arrow: '⬇', heart: '❤️', countdown: '🔢', dice: '🎲', rippleFromLogo: '〰️', audio: '🔊', text: '📝', pulse: '💓', spiral: '🌀', color: '🎨', number: '🔢', breathing: '🫁', glitch: '⚡', ripple: '〰️', zoom: '🔍', shake: '📣', fade: '🌫️', pause: '⏸', cardFlip: '🎴', slot: '🎰', pinpoint: '🎯', unlock: '🔓', mirror: '🪞', wave: '🌊', sparkle: '✨', fire: '🔥', beat: '🎵', silence: '🔇', staticNoise: '📻', eye: '👁️', puzzle: '🧩', mask: '🎭', crystal: '🔮', snapshot: '📸', starfield: '🌟', 'kinetic-text': '🔠', 'invert-flash': '🦓', 'smoke': '💨', 'word-shuffle': '🌪️', stop: '⏹' };
+            const icons = STEP_ICONS;
             list.innerHTML = routine.steps.map((step, idx) => `
                 <div class="step-item" draggable="true" data-idx="${idx}">
                     <div class="step-handle">☰</div>
@@ -3146,7 +3380,8 @@ Voici ce que je veux : `;
             }
             document.getElementById('step-add-area').innerHTML = `
                 <div class="step-add-form" style="display:flex; flex-direction:column; gap:8px; padding:10px; background:rgba(0,122,255,0.1); border-radius:8px;">
-                    <div style="display:flex; gap:5px;">
+                    <button type="button" id="new-step-pick" class="effect-pick" onclick="openEffectGallery()">Choisir un effet…</button>
+                    <div style="display:none;">
                         <select id="new-step-type" style="flex:1;" onchange="updateNewStepPlaceholder()">
                             <option value="arrow">⬇ Arrow</option>
                             <option value="audio">🔊 Audio</option>
@@ -3215,6 +3450,7 @@ Voici ce que je veux : `;
                 </div>
             `;
             updateNewStepPlaceholder();
+            openEffectGallery();
         }
 
         function updateNewStepPlaceholder() {

@@ -1470,7 +1470,9 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="/engine.js"></script>
     <script>
-        const socket = io();
+        // ?apercu : page chargée dans la galerie d'effets de l'admin. Pas de connexion au serveur.
+        const APERCU = new URLSearchParams(location.search).has('apercu');
+        const socket = io({ autoConnect: !APERCU });
         let serverOffset = 0;
         let config = {};
         let hasStarted = false;
@@ -1938,6 +1940,33 @@
             // Feature disabled.
         }
 
+        // === MODE APERÇU (galerie d'effets de l'admin) : joue en boucle l'étape reçue ===
+        if (APERCU) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('engine-screen').classList.add('active');
+            CCEngine.configure({ log: () => { }, preview: true });
+            let apercuStep = null, apercuToken = 0;
+            const play = () => {
+                const token = ++apercuToken;
+                CCEngine.stop();
+                CCEngine.clearStepLayers();
+                document.getElementById('main-body').className = '';
+                document.getElementById('main-body').style.backgroundColor = '#000';
+                if (!apercuStep) return;
+                CCEngine.run({ steps: [Object.assign({}, apercuStep, { active: true })] }, Date.now() + 80, {
+                    onFinish: () => {
+                        CCEngine.clearStepLayers();
+                        setTimeout(() => { if (token === apercuToken) play(); }, 500);
+                    }
+                });
+            };
+            window.addEventListener('message', (e) => {
+                if (e.origin !== location.origin || !e.data || !('apercuStep' in e.data)) return;
+                apercuStep = e.data.apercuStep;
+                play();
+            });
+            parent.postMessage({ apercuReady: true }, location.origin);
+        }
     </script>
 </body>
 
