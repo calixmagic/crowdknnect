@@ -117,9 +117,12 @@ app.use(compression());
 
 const DAY = 24 * 60 * 60 * 1000;
 // Les anciennes routines référencent cards/XX.jpg : on sert la version WebP, 6 fois plus légère.
-app.get('/cards/:name.jpg', (req, res, next) => {
-    if (!/^[A-Za-z0-9]+$/.test(req.params.name)) return next();
-    res.sendFile(path.join(__dirname, 'cards', req.params.name + '.webp'), { maxAge: 7 * DAY }, (err) => {
+// Les 10 sont nommés "T" sur le disque (TS.webp) ; les anciennes routines écrivaient "10S".
+app.get(/^\/cards\/([A-Za-z0-9]+)\.(jpg|webp)$/, (req, res, next) => {
+    const raw = req.params[0];
+    const name = raw.replace(/^10/, 'T');
+    if (req.params[1] === 'webp' && name === raw) return next();
+    res.sendFile(path.join(__dirname, 'cards', name + '.webp'), { maxAge: 7 * DAY }, (err) => {
         if (err && !res.headersSent) next();
     });
 });
@@ -129,7 +132,7 @@ app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: 365 * DAY, immuta
 // Pages HTML toujours revalidées (une mise à jour arrive tout de suite), médias en cache 1 jour.
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, filePath) => {
-        res.setHeader('Cache-Control', filePath.endsWith('.html') ? 'no-cache' : 'public, max-age=86400');
+        res.setHeader('Cache-Control', (filePath.endsWith('.html') || filePath.endsWith('engine.js')) ? 'no-cache' : 'public, max-age=86400');
     }
 }));
 app.get('/fleche.png', (req, res) => res.sendFile(path.join(__dirname, 'fleche.png'), { maxAge: 7 * DAY }));
@@ -460,11 +463,12 @@ io.on('connection', (socket) => {
     };
 
     // Mise à jour complète (Admin)
-    adminOn('update-state', (newState) => {
+    adminOn('update-state', (newState, ack) => {
+        const reply = typeof ack === 'function' ? ack : () => { };
         const clean = sanitizeState(newState);
         if (!clean.routines) {
             console.log("[SERVER] Tentative d'écrasement par un état vide ou invalide bloquée.");
-            return;
+            return reply({ ok: false, error: 'État invalide' });
         }
         state = { ...state, ...clean };
         state.activeRoutineIndex = Number(state.activeRoutineIndex) || 0;
@@ -472,6 +476,7 @@ io.on('connection', (socket) => {
         console.log(`[SERVER] État mis à jour par l'Admin. ActiveRoutine: ${state.activeRoutineIndex}`);
         saveState();
         broadcastState();
+        reply({ ok: true });
     });
 
     // Geste 3 doigts : ouvre seulement la page admin, qui exige ensuite le PIN.

@@ -1726,10 +1726,77 @@
         .torch-bg {
             background-color: #FFFFFF !important;
         }
+
+        /* === LOT 3 : panneau en onglets, télécommande, réglages faciles === */
+        .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+        .panel-head h2 { margin: 0; flex: 1; }
+        .panel-close { background: #222; color: #fff; border: 1px solid #333; width: 40px; height: 40px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
+        .save-status { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: #1a1a1a; white-space: nowrap; }
+        .save-status.ok { color: #34c759; }
+        .save-status.pending { color: #ff9f0a; }
+        .save-status.error { color: #ff453a; background: #3a1010; }
+
+        .tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #111; padding: 4px; border-radius: 12px; margin: 0 0 16px; }
+        .tab { background: transparent; color: #888; border: none; padding: 10px 2px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .tab.active { background: #2c2c2e; color: #fff; }
+        .tab-pane { display: none; flex-direction: column; }
+        .tab-pane.active { display: flex; }
+
+        .remote { display: flex; flex-direction: column; gap: 12px; }
+        .remote-status { background: #151515; border: 1px solid #222; border-radius: 14px; padding: 14px; }
+        .remote-label { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 2px; }
+        .remote-routine { font-size: 20px; font-weight: 700; margin: 4px 0 8px; overflow-wrap: anywhere; }
+        .remote-step { font-size: 14px; color: #ccc; }
+        .remote-bar { height: 6px; background: #2a2a2a; border-radius: 3px; overflow: hidden; margin: 10px 0 6px; }
+        #remote-bar-fill { height: 100%; width: 0; background: #34c759; transition: width .25s linear; }
+        .remote-time { font-size: 12px; color: #888; font-variant-numeric: tabular-nums; min-height: 1em; }
+        .remote-go { background: #34c759; color: #000; border: none; border-radius: 22px; height: 150px; font-size: 34px; font-weight: 800; letter-spacing: 1px; cursor: pointer; touch-action: manipulation; }
+        .remote-go:active { transform: scale(.97); }
+        .remote-go.is-logo { background: #0a84ff; color: #fff; font-size: 24px; }
+        .remote-go.is-running { background: #ff9f0a; }
+        .remote-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .remote-row .btn { margin: 0; }
+        #remote-reset.armed { background: #ff453a; border-color: #ff453a; color: #fff; }
+
+        .step-item input[type=checkbox] { width: auto; flex: none; }
+        .dur-ctl { display: flex; align-items: center; gap: 8px; width: 100%; }
+        .dur-ctl input[type=range] { flex: 1; padding: 0; min-width: 0; }
+        .dur-btn { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #333; background: #222; color: #fff; font-size: 20px; cursor: pointer; touch-action: manipulation; }
+        .dur-num { width: 64px !important; flex: none; padding: 8px !important; text-align: center; }
+        .dur-unit { font-size: 12px; color: #888; flex: none; }
+
+        .card-picker { display: flex; flex-direction: column; gap: 4px; }
+        .card-picker-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+        .card-picker-head img { width: 56px; border-radius: 6px; background: #fff; }
+        .card-picker-head b { font-size: 22px; }
+        .card-row { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; }
+        .card-cell { padding: 7px 0; font-size: 12px; font-weight: 700; border-radius: 6px; border: 1px solid #333; background: #f2f2f2; color: #111; cursor: pointer; touch-action: manipulation; }
+        .card-cell.red { color: #d0021b; }
+        .card-cell.sel { background: #34c759; color: #000; border-color: #34c759; }
+
+        #toast-box { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 420px); pointer-events: none; }
+        .toast { background: #2c2c2e; color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.5); border-left: 4px solid #0a84ff; }
+        .toast.ok { border-left-color: #34c759; }
+        .toast.error { border-left-color: #ff453a; }
+
+        #ask-modal { position: fixed; inset: 0; z-index: 9500; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 16px; }
+        #ask-modal.open { display: flex; }
+        #ask-modal form { background: #1a1a1a; border: 1px solid #333; border-radius: 14px; padding: 18px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
+        #ask-modal h3 { margin: 0; font-size: 16px; }
+        #ask-modal .ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        #ask-modal .btn { margin: 0; }
+        /* Styles du moteur présents côté spectateur (lot 4 : moteur partagé) */
+        #emoji-display { font-size: 15vh; }
+        #video-display { width: 100%; height: 100%; object-fit: cover; display: none; }
+        #glitch-text-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10vh; font-weight: bold; color: #fff; display: none; text-shadow: 2px 2px #f00, -2px -2px #00f; z-index: 1000; }
+        #arrow { animation: arrowBounce 2s infinite; }
+        #engine-floating > * { pointer-events: none; }
+        #engine-floating > #spotlight-overlay, #engine-floating > #scratch-canvas { pointer-events: auto; }
+        @keyframes pulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0.4); } 70% { transform: scale(1.05); box-shadow: 0 0 0 12px rgba(255,255,255,0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
     </style>
 </head>
 
-<body>
+<body id="main-body">
     <!-- Verrou admin : PIN vérifié côté serveur -->
     <div id="pin-gate"
         style="display:none;position:fixed;inset:0;z-index:2147483647;background:#000;align-items:center;justify-content:center;padding:24px;">
@@ -1774,14 +1841,13 @@
     <!-- Prévisualisation séquence (Admin voit ce que le public voit) -->
     <div id="engine-screen" class="screen"
         style="display:none;justify-content:center;align-items:center;z-index:500; background: transparent;">
-        <div id="emoji-display" style="font-size:15vh;"></div>
-        <img id="media-display" src="" alt="Media"
-            style="width: 85%; max-width: 500px; height: auto; border-radius: 15px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); display: none;">
-        <video id="video-display" playsinline style="width:100%;height:100%;object-fit:cover;display:none;"></video>
+        <div id="emoji-display"></div>
+        <img id="media-display" src="" alt="Media">
+        <video id="video-display" playsinline></video>
         <img id="arrow" src="fleche.png" alt=""
             style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:none;width:50vw;max-width:350px;pointer-events:none;z-index:1000;">
         <svg id="heart-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-            <path fill="#ff0000" d="M50,30 C50,30 50,30 50,30 C50,30 50,30 50,30 Z">
+            <path id="heart-path" fill="#ff0000" d="M50,30 C50,30 50,30 50,30 C50,30 50,30 50,30 Z">
                 <animate attributeName="d" dur="2s" fill="freeze" from="M50,50 L50,50 L50,50 Z"
                     to="M50,85 C25,70 15,55 15,40 C15,25 25,15 40,15 C45,15 50,20 50,20 C50,20 55,15 60,15 C75,15 85,25 85,40 C85,55 75,70 50,85 Z" />
             </path>
@@ -1819,42 +1885,75 @@
         <div id="mask-overlay">🎭</div>
         <div id="crystal-ball"></div>
         <div id="snapshot-flash"></div>
-        <div id="typing-display"
-            style="font-size:8vw;color:#fff;text-align:center;padding:20px;display:none;z-index:902;"></div>
-        <div id="shatter-overlay"
-            style="position:absolute;top:0;left:0;width:100%;height:100%;display:none;pointer-events:none;z-index:903;">
-        </div>
-        <div id="iris-overlay"
-            style="position:absolute;top:0;left:0;width:100%;height:100%;background:#000;display:none;z-index:904;clip-path:circle(150% at 50% 50%);transition:clip-path 1s ease-in-out;">
-        </div>
         <div id="glitch-text-overlay"></div>
-        <div id="invert-flash-overlay"
-            style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; z-index:9000; background:#fff; mix-blend-mode:difference; pointer-events:none;">
-        </div>
-        <div id="smoke-overlay"
-            style="display:none; position:absolute; bottom:-10%; left:0; width:100%; height:80%; z-index:9001; background:radial-gradient(ellipse at bottom, rgba(200,200,200,0.4) 0%, transparent 70%); filter:blur(20px); pointer-events:none;">
-        </div>
-        <div id="kinetic-text-overlay"
-            style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; z-index:9002; display:flex; justify-content:center; align-items:center;">
-            <div id="kinetic-text-content"
-                style="display:flex; gap:2vw; font-size:15vw; font-weight:900; color:#fff; text-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-            </div>
-        </div>
-        <div id="word-shuffle-overlay"
-            style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; z-index:9003;">
-            <div id="word-shuffle-content"
-                style="position:absolute;font-size:15vw; font-weight:900; color:#fff; text-align:center; text-transform:uppercase; text-shadow: 0 10px 40px rgba(255,255,255,0.4);transform:translate(-50%,-50%);white-space:nowrap;">
-            </div>
-        </div>
+    </div>
+    <!-- Calques plein écran du moteur (mêmes que la page spectateur) -->
+    <div id="engine-floating" style="position:fixed;inset:0;z-index:9500;pointer-events:none;">
+    <div id="spotlight-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.95);display:none;pointer-events:auto;z-index:900;">
+    </div>
+    <canvas id="scratch-canvas"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;display:none;pointer-events:auto;z-index:901;"></canvas>
+    <div id="typing-display"
+        style="font-size:8vw;color:#fff;text-align:center;padding:20px;display:none;z-index:902;"></div>
+    <div id="shatter-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;display:none;pointer-events:none;z-index:903;">
+    </div>
+    <div id="iris-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;background:#000;display:none;z-index:904;clip-path:circle(150% at 50% 50%);transition:clip-path 1s ease-in-out;">
+    </div>
+    <div id="invert-flash-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;display:none;pointer-events:none;z-index:1000;">
+    </div>
+    <div id="smoke-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;display:none;z-index:905;overflow:hidden;">
+    </div>
+    <div id="kinetic-text-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;display:none;pointer-events:none;z-index:910;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px;padding:20px;">
+    </div>
+    <div id="word-shuffle-overlay"
+        style="position:fixed;top:0;left:0;width:100%;height:100%;display:none;pointer-events:none;z-index:911;">
+        <span id="word-shuffle-text"
+            style="position:absolute;font-weight:900;text-align:center;color:#fff;text-transform:uppercase;text-shadow:0 0 30px rgba(255,255,255,0.6);transform:translate(-50%,-50%);white-space:nowrap;"></span>
+    </div>
     </div>
 
     <div id="settings-panel">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:20px;">
+        <div class="panel-head">
             <h2>Magic Lab</h2>
             <div id="connection-count"
                 style="font-size:12px; background:#222; padding:4px 10px; border-radius:20px; color:#34c759;">👤 1</div>
+            <div id="save-status" class="save-status ok">✓ Enregistré</div>
+            <button type="button" class="panel-close" onclick="closePanel()" aria-label="Fermer le panneau">×</button>
+        </div>
+        <nav class="tabs" id="panel-tabs">
+            <button type="button" class="tab active" data-tab="show">🎬 Show</button>
+            <button type="button" class="tab" data-tab="routines">🃏 Routines</button>
+            <button type="button" class="tab" data-tab="apparence">🎨 Apparence</button>
+            <button type="button" class="tab" data-tab="avance">⚙️ Avancé</button>
+        </nav>
+
+        <div class="tab-pane active" data-tab="show">
+            <div class="remote">
+                <div class="remote-status">
+                    <div class="remote-label">Routine prête</div>
+                    <div id="remote-routine" class="remote-routine">—</div>
+                    <div id="remote-step" class="remote-step">En attente</div>
+                    <div class="remote-bar"><div id="remote-bar-fill"></div></div>
+                    <div id="remote-time" class="remote-time"></div>
+                </div>
+                <button type="button" id="remote-go" class="remote-go" onclick="remoteGo()">GO</button>
+                <div class="remote-row">
+                    <button type="button" class="btn btn-secondary" onclick="remoteRoutine(-1)">◀ Précédente</button>
+                    <button type="button" class="btn btn-secondary" onclick="remoteRoutine(1)">Suivante ▶</button>
+                </div>
+                <button type="button" id="remote-reset" class="btn btn-secondary" onclick="remoteReset()">↺ Remettre à zéro</button>
+            </div>
+        <div class="row"><label>Délai d'Entrée (s)</label><input type="number" id="delay-input" value="2" step="0.5">
+        </div>
         </div>
 
+        <div class="tab-pane" data-tab="routines">
         <div class="row">
             <label>Routine Active <span class="add-link" onclick="addRoutine()">+ Nouvelle</span> <span class="add-link"
                     onclick="openAIModal()" style="color:#0f0; margin-left: 10px;">✨ IA</span></label>
@@ -2079,10 +2178,9 @@
         </div>
         <div id="step-add-area"></div>
         <div id="steps-list"></div>
-
-        <div class="section-title">Configuration Globale</div>
-        <div class="row"><label>Délai d'Entrée (s)</label><input type="number" id="delay-input" value="2" step="0.5">
         </div>
+
+        <div class="tab-pane" data-tab="apparence">
         <div class="row"><label>Zoom Logo (<span id="zoom-val">100</span>%)</label><input type="range" id="zoom-range"
                 min="50" max="250" value="100" oninput="updateZoom(this.value)"></div>
         <div class="row"><label>Flou Fond Logo (<span id="blur-val">0</span>px)</label><input type="range"
@@ -2102,41 +2200,10 @@
         <div class="row"><label>Image de Connexion : URL</label><input type="text" id="connect-logo-url-input"
                 placeholder="https://..."></div>
 
-        <div class="row" style="margin-top: 20px;"><label style="color:#34c759;">Image de Connexion (Accueil Admin) :
-                Galerie</label>
-            <div class="file-input-wrapper"><button class="btn btn-secondary">CHOISIR IMAGE</button><input type="file"
-                    id="admin-connect-logo-file" accept="image/*"
-                    onchange="handleFileUpload(this, 'admin-connect-logo-url-input')">
-            </div>
-        </div>
-        <div class="row" style="display:flex; gap:10px; align-items:center;">
-            <div style="flex:1;">
-                <label style="color:#34c759;">Image de Connexion Admin : URL</label>
-                <input type="text" id="admin-connect-logo-url-input" placeholder="https://..." onchange="saveAll()">
-            </div>
-            <button class="btn btn-secondary" onclick="generateAdminQR()"
-                style="height:fit-content; white-space:nowrap; padding: 10px;">Générer QR (CrowdConnect)</button>
-        </div>
-        <div class="row"><label>URL Redirection Finale</label><input type="text" id="redir-url-input"
-                placeholder="https://g.page/..."></div>
         <div class="row"><label>Texte Image 1 (Accueil)</label><input type="text" id="connect-tagline-input"
                 placeholder="Laissez vide pour cacher le texte"></div>
         <div class="row"><label>Texte Image 2 (Logo)</label><input type="text" id="tagline-input"
                 placeholder="Laissez vide pour cacher le texte"></div>
-        <div class="row">
-            <label>Afficher les logs de timing (Admin)</label>
-            <label class="switch" style="margin:0;">
-                <input type="checkbox" id="logs-toggle" onchange="toggleLogs(this.checked)">
-                <span class="slider"></span>
-            </label>
-        </div>
-        <div class="row">
-            <label>Mode Debug (Visible sur public)</label>
-            <label class="switch" style="margin:0;">
-                <input type="checkbox" id="toggle-debug">
-                <span class="slider"></span>
-            </label>
-        </div>
         <div class="row">
             <label>Thèmes Rapides</label>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
@@ -2188,8 +2255,42 @@
                 <span class="slider"></span>
             </label>
         </div>
+        </div>
 
-        <button class="btn" style="background:#34c759" onclick="saveAll()">SYNCHRONISER & ENREGISTRER</button>
+        <div class="tab-pane" data-tab="avance">
+        <div class="row" style="margin-top: 20px;"><label style="color:#34c759;">Image de Connexion (Accueil Admin) :
+                Galerie</label>
+            <div class="file-input-wrapper"><button class="btn btn-secondary">CHOISIR IMAGE</button><input type="file"
+                    id="admin-connect-logo-file" accept="image/*"
+                    onchange="handleFileUpload(this, 'admin-connect-logo-url-input')">
+            </div>
+        </div>
+        <div class="row" style="display:flex; gap:10px; align-items:center;">
+            <div style="flex:1;">
+                <label style="color:#34c759;">Image de Connexion Admin : URL</label>
+                <input type="text" id="admin-connect-logo-url-input" placeholder="https://..." onchange="saveAll()">
+            </div>
+            <button class="btn btn-secondary" onclick="generateAdminQR()"
+                style="height:fit-content; white-space:nowrap; padding: 10px;">Générer QR (CrowdConnect)</button>
+        </div>
+        <div class="row"><label>URL Redirection Finale</label><input type="text" id="redir-url-input"
+                placeholder="https://g.page/..."></div>
+        <div class="row">
+            <label>Afficher les logs de timing (Admin)</label>
+            <label class="switch" style="margin:0;">
+                <input type="checkbox" id="logs-toggle" onchange="toggleLogs(this.checked)">
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="row">
+            <label>Mode Debug (Visible sur public)</label>
+            <label class="switch" style="margin:0;">
+                <input type="checkbox" id="toggle-debug">
+                <span class="slider"></span>
+            </label>
+        </div>
+        </div>
+
         <button class="btn btn-secondary" onclick="closePanel()">FERMER PANNEAU</button>
     </div>
 
@@ -2221,8 +2322,308 @@
 
     <script src="/vendor/qrcode.min.js"></script>
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/engine.js"></script>
     <script>
         const socket = io();
+
+        // =====================================================================
+        // LOT 3 : sauvegarde automatique, onglets, télécommande, réglages faciles
+        // =====================================================================
+
+        // --- Messages discrets (remplacent alert / prompt) ---
+        function notify(msg, kind) {
+            let box = document.getElementById('toast-box');
+            if (!box) { box = document.createElement('div'); box.id = 'toast-box'; document.body.appendChild(box); }
+            const t = document.createElement('div');
+            t.className = 'toast ' + (kind || '');
+            t.textContent = msg;
+            box.appendChild(t);
+            setTimeout(() => t.remove(), kind === 'error' ? 6000 : 3500);
+        }
+
+        function askText(title, defaultValue) {
+            return new Promise(resolve => {
+                let modal = document.getElementById('ask-modal');
+                if (!modal) {
+                    modal = document.createElement('div');
+                    modal.id = 'ask-modal';
+                    modal.innerHTML = '<form><h3></h3><input type="text" autocomplete="off"><div class="ask-actions">' +
+                        '<button type="button" class="btn btn-secondary" data-act="cancel">Annuler</button>' +
+                        '<button type="submit" class="btn" style="background:#34c759;">OK</button></div></form>';
+                    document.body.appendChild(modal);
+                }
+                const form = modal.querySelector('form');
+                const input = modal.querySelector('input');
+                modal.querySelector('h3').textContent = title;
+                input.value = defaultValue || '';
+                const close = (val) => { modal.classList.remove('open'); form.onsubmit = null; modal.onclick = null; resolve(val); };
+                form.onsubmit = (e) => { e.preventDefault(); close(input.value.trim() || null); };
+                modal.onclick = (e) => { if (e.target === modal || e.target.dataset.act === 'cancel') close(null); };
+                modal.classList.add('open');
+                setTimeout(() => { input.focus(); input.select(); }, 50);
+            });
+        }
+
+        // --- Sauvegarde automatique ---
+        let saveTimer = null;
+        let saveSeq = 0;
+
+        function setSaveStatus(kind, text) {
+            const el = document.getElementById('save-status');
+            if (!el) return;
+            el.className = 'save-status ' + kind;
+            el.textContent = text;
+        }
+
+        // Lit les réglages globaux affichés dans le panneau et les range dans state.
+        function collectGlobalFields() {
+            const val = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
+            state.sequenceDelay = parseFloat(val('delay-input')) || 2;
+            state.logoZoom = parseInt(val('zoom-range')) || 100;
+            state.logoBlur = parseInt(val('blur-range')) || 0;
+            state.logoUrl = val('logo-url-input') || '';
+            state.connectLogoUrl = val('connect-logo-url-input') || '';
+            state.adminConnectLogoUrl = val('admin-connect-logo-url-input') || '';
+            state.redirectionUrl = val('redir-url-input') || '';
+            state.connectTagline = val('connect-tagline-input') || '';
+            state.tagline = val('tagline-input') || '';
+            state.bgColor = val('bg-color-input') || '#000';
+            state.bgAnim = val('bg-anim-select') || '';
+            const persist = document.getElementById('bg-anim-persist-toggle');
+            if (persist) state.bgAnimPersist = persist.checked;
+        }
+
+        function pushState() {
+            clearTimeout(saveTimer);
+            if (!state.routines || state.routines.length === 0) { setSaveStatus('error', '⚠ Aucune routine'); return; }
+            if (!state.routines[state.activeRoutineIndex]) state.activeRoutineIndex = 0;
+            collectGlobalFields();
+            const seq = ++saveSeq;
+            let answered = false;
+            setSaveStatus('pending', 'Enregistrement…');
+            const timer = setTimeout(() => {
+                if (!answered && seq === saveSeq) setSaveStatus('error', '⚠ Non enregistré');
+            }, 4000);
+            socket.emit('update-state', state, (res) => {
+                answered = true;
+                clearTimeout(timer);
+                if (seq !== saveSeq) return;
+                if (res && res.ok) setSaveStatus('ok', '✓ Enregistré');
+                else setSaveStatus('error', '⚠ Refusé : ' + ((res && res.error) || 'erreur'));
+            });
+        }
+
+        function scheduleSave(delay) {
+            setSaveStatus('pending', 'Enregistrement…');
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(pushState, delay === undefined ? 350 : delay);
+        }
+
+        // Appelées par d'anciens morceaux du code mais jamais définies (le glisser-déposer et les thèmes plantaient).
+        function syncState() { scheduleSave(0); }
+        function updateSettingsUI() { updateUI(); }
+
+        // Tout champ des réglages globaux s'enregistre seul dès qu'on le quitte.
+        const AUTOSAVE_FIELDS = ['delay-input', 'zoom-range', 'blur-range', 'logo-url-input', 'connect-logo-url-input',
+            'admin-connect-logo-url-input', 'redir-url-input', 'connect-tagline-input', 'tagline-input',
+            'bg-color-input', 'bg-anim-select', 'bg-anim-persist-toggle'];
+        document.addEventListener('DOMContentLoaded', () => {
+            AUTOSAVE_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', () => scheduleSave());
+            });
+            document.querySelectorAll('#panel-tabs .tab').forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+            let saved = 'show';
+            try { saved = localStorage.getItem('ccAdminTab') || 'show'; } catch (e) { }
+            showTab(saved);
+        });
+
+        // --- Onglets ---
+        function showTab(name) {
+            const tabs = document.querySelectorAll('#panel-tabs .tab');
+            if (![...tabs].some(t => t.dataset.tab === name)) name = 'show';
+            tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+            document.querySelectorAll('#settings-panel .tab-pane').forEach(p => p.classList.toggle('active', p.dataset.tab === name));
+            try { localStorage.setItem('ccAdminTab', name); } catch (e) { }
+        }
+
+        // --- Durées en secondes (curseur + boutons ±0,5 s), stockées en ms ---
+        function fmtSec(s) { return String(Math.round(s * 10) / 10).replace('.', ','); }
+
+        function durationControl(id, ms) {
+            const s = Math.max(0, (parseInt(ms) || 0) / 1000);
+            return `<div class="dur-ctl">
+                <button type="button" class="dur-btn" onclick="nudgeDur('${id}', -0.5)" aria-label="Moins 0,5 seconde">−</button>
+                <input type="range" id="${id}-range" min="0" max="30" step="0.5" value="${Math.min(30, s)}" oninput="setDur('${id}', this.value, false)" aria-label="Durée">
+                <button type="button" class="dur-btn" onclick="nudgeDur('${id}', 0.5)" aria-label="Plus 0,5 seconde">+</button>
+                <input type="number" class="dur-num" id="${id}-sec" min="0" step="0.5" value="${s}" onchange="setDur('${id}', this.value, false)" aria-label="Durée en secondes">
+                <span class="dur-unit">s</span>
+                <input type="hidden" id="${id}" value="${Math.round(s * 1000)}">
+            </div>`;
+        }
+
+        function setDur(id, seconds, fire) {
+            let s = Math.max(0, Math.round((parseFloat(String(seconds).replace(',', '.')) || 0) * 2) / 2);
+            const hidden = document.getElementById(id);
+            if (!hidden) return;
+            hidden.value = Math.round(s * 1000);
+            const range = document.getElementById(id + '-range');
+            const num = document.getElementById(id + '-sec');
+            if (range) range.value = Math.min(30, s);
+            if (num && document.activeElement !== num) num.value = s;
+            if (fire) hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function nudgeDur(id, delta) {
+            const hidden = document.getElementById(id);
+            if (!hidden) return;
+            setDur(id, (parseInt(hidden.value) || 0) / 1000 + delta, true);
+            if (navigator.vibrate) navigator.vibrate(10);
+        }
+
+        // --- Sélecteur visuel de carte (les 10 s'appellent "T" sur le disque : TS.webp) ---
+        const CARD_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
+        const CARD_SUITS = [['S', '♠'], ['H', '♥'], ['D', '♦'], ['C', '♣']];
+
+        function cardCodeOf(value) {
+            return String(value || '').replace(/^cards\//, '').replace(/\.(jpg|webp)$/i, '').replace(/^10/, 'T').toUpperCase();
+        }
+        function cardLabel(code) {
+            const suit = CARD_SUITS.find(s => s[0] === code.slice(-1));
+            const rank = code.slice(0, -1);
+            return (rank === 'T' ? '10' : rank) + (suit ? suit[1] : '');
+        }
+
+        // mode "code" → valeur "KH" (révélation) ; mode "path" → valeur "cards/KH.webp" (CardFlip)
+        function cardPicker(id, value, mode, fallback) {
+            let code = cardCodeOf(value);
+            if (!/^[A2-9TJQK][SHDC]$/.test(code)) code = fallback;
+            const stored = mode === 'path' ? `cards/${code}.webp` : code;
+            const rows = CARD_SUITS.map(([suit, sym]) => `<div class="card-row">` + CARD_RANKS.map(rank => {
+                const c = rank + suit;
+                const red = (suit === 'H' || suit === 'D') ? ' red' : '';
+                return `<button type="button" class="card-cell${red}${c === code ? ' sel' : ''}" data-code="${c}" onclick="pickCard('${id}', '${c}', '${mode}')">${rank === 'T' ? '10' : rank}${sym}</button>`;
+            }).join('') + `</div>`).join('');
+            return `<div class="card-picker" id="${id}-picker">
+                <div class="card-picker-head"><img id="${id}-img" src="cards/${code}.webp" alt=""><b id="${id}-label">${cardLabel(code)}</b></div>
+                ${rows}
+                <input type="hidden" id="${id}" value="${stored}">
+            </div>`;
+        }
+
+        function pickCard(id, code, mode) {
+            const hidden = document.getElementById(id);
+            if (!hidden) return;
+            hidden.value = mode === 'path' ? `cards/${code}.webp` : code;
+            document.querySelectorAll(`#${id}-picker .card-cell`).forEach(b => b.classList.toggle('sel', b.dataset.code === code));
+            document.getElementById(id + '-img').src = `cards/${code}.webp`;
+            document.getElementById(id + '-label').textContent = cardLabel(code);
+            if (navigator.vibrate) navigator.vibrate(10);
+            hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        // --- Télécommande (onglet Show) ---
+        let currentRun = null;       // { routine, targetTime } de la séquence en cours
+        let resetArmedUntil = 0;
+
+        function serverNow() { return Date.now() + serverOffset; }
+
+        function refreshRemote() {
+            const routine = state.routines && state.routines[state.activeRoutineIndex];
+            const nameEl = document.getElementById('remote-routine');
+            if (!nameEl) return;
+            nameEl.textContent = routine ? routine.name : 'Aucune routine';
+
+            const go = document.getElementById('remote-go');
+            const stepEl = document.getElementById('remote-step');
+            const timeEl = document.getElementById('remote-time');
+            const fill = document.getElementById('remote-bar-fill');
+
+            let running = false;
+            if (currentRun) {
+                const steps = currentRun.routine.steps.filter(s => s && s.active);
+                const total = steps.reduce((sum, s) => sum + Math.max(0, Number(s.duration) || 0), 0);
+                const elapsed = serverNow() - currentRun.targetTime;
+                if (elapsed < 0) {
+                    running = true;
+                    stepEl.textContent = 'Départ dans ' + fmtSec(Math.ceil(-elapsed / 100) / 10) + ' s';
+                    timeEl.textContent = 'Total : ' + fmtSec(total / 1000) + ' s';
+                    fill.style.width = '0%';
+                } else if (elapsed < total) {
+                    running = true;
+                    let acc = 0, idx = 0;
+                    for (; idx < steps.length; idx++) {
+                        const d = Math.max(0, Number(steps[idx].duration) || 0);
+                        if (elapsed < acc + d) break;
+                        acc += d;
+                    }
+                    const st = steps[Math.min(idx, steps.length - 1)];
+                    stepEl.textContent = `Étape ${idx + 1}/${steps.length} : ${st.type.toUpperCase()}`;
+                    timeEl.textContent = 'Reste ' + fmtSec(Math.ceil((total - elapsed) / 100) / 10) + ' s';
+                    fill.style.width = (elapsed / total * 100).toFixed(1) + '%';
+                } else {
+                    stepEl.textContent = 'Terminée ✓';
+                    timeEl.textContent = '';
+                    fill.style.width = '100%';
+                }
+            } else {
+                const steps = routine ? routine.steps.filter(s => s && s.active) : [];
+                const total = steps.reduce((sum, s) => sum + Math.max(0, Number(s.duration) || 0), 0);
+                stepEl.textContent = state.logoVisible ? 'Logo affiché, prêt à lancer' : 'En attente';
+                timeEl.textContent = routine ? `${steps.length} étapes · ${fmtSec(total / 1000)} s` : '';
+                fill.style.width = '0%';
+            }
+
+            go.classList.toggle('is-logo', !state.logoVisible);
+            go.classList.toggle('is-running', running);
+            go.textContent = !state.logoVisible ? 'AFFICHER LE LOGO' : (running ? 'RELANCER' : 'GO');
+
+            const reset = document.getElementById('remote-reset');
+            if (reset && resetArmedUntil && Date.now() > resetArmedUntil) {
+                resetArmedUntil = 0;
+                reset.classList.remove('armed');
+                reset.textContent = '↺ Remettre à zéro';
+            }
+        }
+        setInterval(() => {
+            if (document.getElementById('settings-panel').classList.contains('open')) refreshRemote();
+        }, 250);
+
+        function remoteGo() {
+            if (navigator.vibrate) navigator.vibrate(40);
+            if (!state.logoVisible) {
+                log("Télécommande : afficher le logo");
+                socket.emit('admin-show-logo');
+            } else {
+                log("Télécommande : GO (" + state.sequenceDelay + "s)");
+                socket.emit('admin-trigger', { delay: state.sequenceDelay });
+            }
+        }
+
+        function remoteRoutine(delta) {
+            const n = state.routines ? state.routines.length : 0;
+            if (!n) return;
+            switchRoutine((state.activeRoutineIndex + delta + n) % n);
+            document.getElementById('routine-select').value = state.activeRoutineIndex;
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
+
+        function remoteReset() {
+            const btn = document.getElementById('remote-reset');
+            if (Date.now() > resetArmedUntil) {
+                resetArmedUntil = Date.now() + 3000;
+                btn.classList.add('armed');
+                btn.textContent = 'Toucher encore pour confirmer';
+                return;
+            }
+            resetArmedUntil = 0;
+            btn.classList.remove('armed');
+            btn.textContent = '↺ Remettre à zéro';
+            currentRun = null;
+            log("Télécommande : remise à zéro");
+            socket.emit('admin-reset');
+            refreshRemote();
+        }
 
         // === AUTHENTIFICATION ADMIN (PIN vérifié par le serveur) ===
         const ADMIN_TOKEN_KEY = 'ccAdminToken';
@@ -2337,7 +2738,11 @@
         socket.on('state-update', (serverState) => {
             log("Sync: " + (serverState.routines ? serverState.routines.length : 0) + " routines reçues");
             state = serverState;
+            const focused = document.activeElement;
+            const keep = focused && focused.closest && focused.closest('#settings-panel') && 'value' in focused && focused.type !== 'file'
+                ? { el: focused, value: focused.value, checked: focused.checked } : null;
             updateUI();
+            if (keep) { keep.el.value = keep.value; if (keep.el.type === 'checkbox') keep.el.checked = keep.checked; }
         });
 
         socket.on('spectator-count', (data) => {
@@ -2463,12 +2868,13 @@
                 tagsRow.style.display = 'block';
                 tagsInput.value = state.routines[state.activeRoutineIndex].tags ? state.routines[state.activeRoutineIndex].tags.join(', ') : '';
 
-                renderSteps();
+                renderSteps(true);
             } else {
                 sel.innerHTML = '<option>Aucune routine</option>';
                 tagsRow.style.display = 'none';
                 document.getElementById('steps-list').innerHTML = '<p style="color:#444;font-size:12px;">Aucune routine. Cliquez "+ Nouvelle".</p>';
             }
+            refreshRemote();
         }
 
         function setBgColor(color) {
@@ -2477,10 +2883,12 @@
             document.getElementById('logo-screen').style.background = 'transparent';
             document.getElementById('connect-screen').style.background = 'transparent';
             state.bgColor = color;
+            scheduleSave();
         }
 
         function setBgAnim(animClass) {
             state.bgAnim = animClass;
+            scheduleSave();
         }
 
         function applyTheme(themeName) {
@@ -2519,7 +2927,9 @@
 
         let lastRenderedSteps = '';
 
-        function renderSteps() {
+        function renderSteps(fromServer) {
+            if (fromServer && editingStepIdx !== null) return; // éditeur ouvert : on ne l'écrase pas
+            editingStepIdx = null;
             const list = document.getElementById('steps-list');
             const currentScroll = list.scrollTop; // Save scroll position
             const routine = state.routines[state.activeRoutineIndex];
@@ -2528,7 +2938,7 @@
 
             // Optimization: Skip render if steps haven't changed
             const newStepsJSON = JSON.stringify(routine.steps);
-            if (newStepsJSON === lastRenderedSteps) {
+            if (fromServer && newStepsJSON === lastRenderedSteps) {
                 // Determine if we should log verbose info (every 5s or something? No, let's just log "Skipped" if debug is on)
                 if (state.debug) console.log("Render skipped: No changes");
                 return;
@@ -2570,7 +2980,7 @@
                     <div class="step-handle">☰</div>
                     <div class="step-info" onclick="editStep(${idx})">
                         <div class="step-name">${icons[step.type] || '▶'} ${step.type.toUpperCase()}</div>
-                        <div class="step-meta">${step.duration}ms ${step.value ? '| ' + step.value : ''} ${step.vibrate ? '| Vib' : ''}</div>
+                        <div class="step-meta">${fmtSec((parseInt(step.duration) || 0) / 1000)} s ${step.value ? '| ' + (['reveal', 'cardFlip'].includes(step.type) ? cardLabel(cardCodeOf(step.value)) : step.value) : ''} ${step.vibrate ? '| Vib' : ''}</div>
                     </div>
                     <button class="step-preview-btn" onclick="event.stopPropagation(); previewStep(${idx})" title="Prévisualiser cette étape">👁️</button>
                     <div class="step-toggle ${step.active ? 'active' : ''}" onclick="event.stopPropagation(); toggleStep(${idx})"></div>
@@ -2604,6 +3014,11 @@
                     currentItem.classList.remove('dragging');
                     currentItem.style.zIndex = '';
                     currentItem = null;
+                    const newOrder = [...list.querySelectorAll('.step-item')].map(el => parseInt(el.dataset.idx));
+                    const steps = state.routines[state.activeRoutineIndex].steps;
+                    state.routines[state.activeRoutineIndex].steps = newOrder.map(i => steps[i]);
+                    scheduleSave(0);
+                    renderSteps();
                 });
 
                 // Desktop drag fallback
@@ -2678,7 +3093,7 @@ Donne moi juste l'objet JSON valide encadré par des {}.
 Améliore le pour augmenter la qualité en ajoutant des choses pertinentes si besoin.
 Voici ce que je veux : `;
             navigator.clipboard.writeText(prompt).then(() => {
-                alert("Le prompt maître a été copié. Collez-le dans ChatGPT, modifiez votre demande, puis copiez sa réponse ici !");
+                notify("Le prompt maître a été copié. Collez-le dans ChatGPT, modifiez votre demande, puis copiez sa réponse ici !", 'ok');
             });
         }
 
@@ -2689,7 +3104,7 @@ Voici ce que je veux : `;
                 const routine = JSON.parse(cleanJson);
 
                 if (!routine.name || !Array.isArray(routine.steps)) {
-                    alert("Erreur: Le JSON n'est pas au format attendu (Il faut 'name' et le tableau 'steps').");
+                    notify("Erreur : le JSON n'est pas au format attendu (il faut 'name' et le tableau 'steps').", 'error');
                     return;
                 }
 
@@ -2701,7 +3116,7 @@ Voici ce que je veux : `;
                 updateSettingsUI();
                 log("Routine générée par IA importée avec succès.", "#0f0");
             } catch (e) {
-                alert("Erreur de lecture du JSON: " + e.message);
+                notify("Erreur de lecture du JSON : " + e.message, 'error');
                 console.error(e);
             }
         }
@@ -2715,12 +3130,12 @@ Voici ce que je veux : `;
             updateSettingsUI(); // Refresh the select list to show the new tags
         }
 
-        function addRoutine() {
-            const name = prompt("Nom de la routine ?", "Nouveau Spectacle");
+        async function addRoutine() {
+            const name = await askText("Nom de la nouvelle routine", "Nouveau Spectacle");
             if (!name) return;
             state.routines.push({ id: Date.now(), name, steps: [] });
             state.activeRoutineIndex = state.routines.length - 1;
-            socket.emit('update-state', state);
+            scheduleSave(0);
             log("Routine créée: " + name);
             updateUI();
         }
@@ -2791,9 +3206,10 @@ Voici ce que je veux : `;
                             <option value="stop">⏹ Stop</option>
                         </select>
                     </div>
+                    <label>Durée</label>
+                    ${durationControl('new-step-duration', 2000)}
                     <div style="display:flex; gap:5px;">
                         <input type="text" id="new-step-value" placeholder="Valeur / URL (Optionnel)" style="flex:2;">
-                        <input type="number" id="new-step-duration" value="2000" placeholder="ms" style="width:70px;">
                         <button onclick="confirmAddStep()" style="background:#007aff;color:white;border:none;border-radius:4px;width:40px;font-weight:bold;">OK</button>
                     </div>
                 </div>
@@ -2852,14 +3268,14 @@ Voici ce que je veux : `;
             // User might want to add multiple similar steps. Let's keep it but clear value.
             document.getElementById('new-step-value').value = '';
 
-            socket.emit('update-state', state);
+            scheduleSave(0);
             renderSteps();
         }
 
         function deleteStep(idx) {
             state.routines[state.activeRoutineIndex].steps.splice(idx, 1);
             log("Étape supprimée");
-            socket.emit('update-state', state);
+            scheduleSave(0);
             renderSteps();
         }
 
@@ -2870,11 +3286,16 @@ Voici ce que je veux : `;
             log("Étape dupliquée");
             renderSteps();
             syncState(); /* Fixed: Ensure syncState is available or use socket emit directly if needed */
-            socket.emit('update-state', state); // Fallback if syncState not defined
+            scheduleSave(0);
         }
 
+        let editingStepIdx = null;   // étape dont l'éditeur est ouvert
+        let editSnapshot = null;     // réglages de l'étape à l'ouverture (pour Annuler)
+
         function editStep(idx) {
+            if (editingStepIdx !== null && editingStepIdx !== idx) renderSteps(); // un seul éditeur à la fois
             const step = state.routines[state.activeRoutineIndex].steps[idx];
+            editSnapshot = JSON.parse(JSON.stringify(step));
             const list = document.getElementById('steps-list');
             const items = list.querySelectorAll('.step-item');
             const item = items[idx];
@@ -2882,9 +3303,7 @@ Voici ce que je veux : `;
 
             let extraFields = '';
             if (step.type === 'reveal') {
-                const cards = ['AS', '2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AH', '2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AD', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AC', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'];
-                const options = cards.map(c => `<option value="${c}" ${c === step.value ? 'selected' : ''}>${c}</option>`).join('');
-                extraFields = `<label>Carte à révéler</label><select id="edit-val">${options}</select>`;
+                extraFields = `<label>Carte à révéler</label>${cardPicker('edit-val', step.value, 'code', 'AS')}`;
             } else if (step.type === 'video') {
                 extraFields = `
                     <label>Fichier Vidéo (URL ou Upload)</label>
@@ -2954,10 +3373,8 @@ Voici ce que je veux : `;
             } else if (step.type === 'emojis') {
                 extraFields = `<label>Vitesse Initiale (ms)</label><input id="edit-speed" type="number" value="${step.speed || 1200}" placeholder="Plus petit = plus vite">`;
             } else if (step.type === 'cardFlip') {
-                const cards = ['AS', '2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AH', '2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AD', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AC', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'];
-                const options = cards.map(c => `<option value="cards/${c}.jpg" ${step.value === ('cards/' + c + '.jpg') ? 'selected' : ''}>${c}</option>`).join('');
                 extraFields = `
-                    <label>Carte Finale</label><select id="edit-val">${options}</select>
+                    <label>Carte Finale</label>${cardPicker('edit-val', step.value, 'path', 'AC')}
                     <label>Vitesse Animation (ms)</label><input id="edit-speed" type="number" value="${step.speed || 2000}">
                 `;
             } else if (step.type === 'number') {
@@ -3081,9 +3498,10 @@ Voici ce que je veux : `;
                 <div style="width:100%;display:flex;flex-direction:column;gap:10px;">
                     <div style="display:flex;gap:8px;align-items:center;">
                         <span style="font-weight:700;font-size:14px;">${step.type.toUpperCase()}</span>
-                        <input id="edit-dur" type="number" value="${step.duration}" style="max-width:90px;" placeholder="ms">
-                        <span style="font-size:11px;color:#666;">ms</span>
+                        <span style="font-size:11px;color:#34c759;margin-left:auto;">Enregistrement automatique</span>
                     </div>
+                    <label>Durée</label>
+                    ${durationControl('edit-dur', step.duration)}
                     <div style="margin-top:5px;">
                         <label style="display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:10px;">
                     <input type="checkbox" id="edit-persist" ${step.persist ? 'checked' : ''}>
@@ -3092,16 +3510,38 @@ Voici ce que je veux : `;
                     </div>
                     ${extraFields}
                     <div style="display:flex;gap:8px;">
-                        <button onclick="saveStep(${idx})" style="background:#34c759;color:#fff;border:none;padding:8px 15px;border-radius:8px;font-weight:600;cursor:pointer;flex:1;">✓ OK</button>
-                        <button onclick="renderSteps()" style="background:#333;color:#fff;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;">Annuler</button>
+                        <button onclick="saveStep(${idx})" style="background:#34c759;color:#fff;border:none;padding:8px 15px;border-radius:8px;font-weight:600;cursor:pointer;flex:1;">✓ Fermer</button>
+                        <button onclick="cancelStepEdit(${idx})" title="Revenir aux réglages d'avant l'ouverture" style="background:#333;color:#fff;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;">↶ Annuler</button>
                         <button onclick="deleteStep(${idx})" style="background:#ff3b30;color:#fff;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;">🗑</button>
                         <button onclick="duplicateStep(${idx})" style="background:#007aff;color:#fff;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;">📋</button>
                     </div>
                 </div>
             `;
+            editingStepIdx = idx;
+            if (!item.dataset.autosave) {
+                item.dataset.autosave = '1';
+                item.addEventListener('change', (e) => {
+                    if (e.target.type === 'file' || editingStepIdx === null) return;
+                    commitStep(editingStepIdx);
+                });
+            }
         }
 
         function saveStep(idx) {
+            commitStep(idx);
+            renderSteps();
+        }
+
+        function cancelStepEdit(idx) {
+            const steps = state.routines[state.activeRoutineIndex].steps;
+            if (editSnapshot && steps[idx]) steps[idx] = editSnapshot;
+            editSnapshot = null;
+            scheduleSave(0);
+            renderSteps();
+        }
+
+        // Lit l'éditeur ouvert et enregistre (sans le fermer).
+        function commitStep(idx) {
             const step = state.routines[state.activeRoutineIndex].steps[idx];
             const durInput = parseInt(document.getElementById('edit-dur').value);
             step.duration = isNaN(durInput) ? step.duration : durInput;
@@ -3191,19 +3631,23 @@ Voici ce que je veux : `;
             if (speedInp) step.speed = parseInt(speedInp.value);
 
             log("Étape modifiée: " + step.type);
-            socket.emit('update-state', state);
-            renderSteps();
+            scheduleSave();
         }
 
         function toggleStep(idx) {
             state.routines[state.activeRoutineIndex].steps[idx].active = !state.routines[state.activeRoutineIndex].steps[idx].active;
             renderSteps();
+            scheduleSave(0);
         }
 
         function switchRoutine(idx) {
             state.activeRoutineIndex = parseInt(idx);
             log("Routine: " + state.routines[idx].name);
             renderSteps();
+            const tagsInput = document.getElementById('routine-tags-input');
+            if (tagsInput) tagsInput.value = (state.routines[idx].tags || []).join(', ');
+            refreshRemote();
+            scheduleSave(0);
         }
 
         function toggleGuide() {
@@ -3283,7 +3727,7 @@ Voici ce que je veux : `;
             setTimeout(() => {
                 const rawCanvas = qrContainer.querySelector('canvas');
                 if (!rawCanvas) {
-                    alert("Erreur lors de la génération du QR Code.");
+                    notify("Erreur lors de la génération du QR Code.", 'error');
                     return;
                 }
 
@@ -3306,7 +3750,7 @@ Voici ce que je veux : `;
                     state.adminConnectLogoUrl = dataUrl;
                     saveAll();
                     updateUI();
-                    alert("QR Code généré avec succès pour : " + targetUrl);
+                    notify("QR Code généré pour : " + targetUrl, 'ok');
                 };
 
                 if (state.logoUrl) {
@@ -3382,8 +3826,11 @@ Voici ce que je veux : `;
                 document.getElementById(targetId).value = url;
                 if (targetId === 'logo-url-input') previewLogo(url);
                 log("Image hébergée avec succès", "#34c759");
+                notify("Image envoyée ✓", 'ok');
+                scheduleSave(0);
             } catch (err) {
                 log("Erreur upload image: " + err.message, "#ff3b30");
+                notify("Envoi de l'image impossible : " + err.message, 'error');
                 console.error("Upload error:", err);
             }
         }
@@ -3392,7 +3839,7 @@ Voici ce que je veux : `;
         document.getElementById('toggle-debug').addEventListener('change', (e) => {
             state.debug = e.target.checked;
             log("Debug mode (Public): " + (state.debug ? "ON" : "OFF"));
-            socket.emit('update-state', state);
+            scheduleSave(0);
         });
 
         // Gestes
@@ -3453,44 +3900,23 @@ Voici ce que je veux : `;
             }
         });
 
-        function openPanel() { document.getElementById('settings-panel').classList.add('open'); log("Panel ouvert"); }
-        function closePanel() { document.getElementById('settings-panel').classList.remove('open'); log("Panel fermé"); }
+        function openPanel() { document.getElementById('settings-panel').classList.add('open'); refreshRemote(); log("Panel ouvert"); }
+        function closePanel() {
+            if (editingStepIdx !== null) commitStep(editingStepIdx);
+            if (saveTimer) pushState();
+            document.getElementById('settings-panel').classList.remove('open');
+            log("Panel fermé");
+        }
 
         function saveAll() {
             log("Sauvegarde...");
-            if (!state.routines || state.routines.length === 0) { log("Erreur: Aucune routine", "#f00"); return; }
-            if (state.activeRoutineIndex === undefined || !state.routines[state.activeRoutineIndex]) state.activeRoutineIndex = 0;
-
-            const newSteps = [];
-            document.querySelectorAll('.step-item').forEach(item => {
-                const idx = parseInt(item.getAttribute('data-idx'));
-                if (state.routines[state.activeRoutineIndex].steps[idx]) newSteps.push(state.routines[state.activeRoutineIndex].steps[idx]);
-            });
-            if (newSteps.length > 0) state.routines[state.activeRoutineIndex].steps = newSteps;
-
-            state.sequenceDelay = parseFloat(document.getElementById('delay-input').value) || 2;
-            state.logoZoom = parseInt(document.getElementById('zoom-range').value) || 100;
-            if (document.getElementById('blur-range')) {
-                state.logoBlur = parseInt(document.getElementById('blur-range').value) || 0;
-            }
-            state.logoUrl = document.getElementById('logo-url-input').value;
-            state.connectLogoUrl = document.getElementById('connect-logo-url-input').value;
-            state.adminConnectLogoUrl = document.getElementById('admin-connect-logo-url-input').value;
-            state.redirectionUrl = document.getElementById('redir-url-input').value;
-            state.connectTagline = document.getElementById('connect-tagline-input').value;
-            state.tagline = document.getElementById('tagline-input').value;
-            state.bgColor = document.getElementById('bg-color-input').value || '#000';
-            state.bgAnim = document.getElementById('bg-anim-select').value || '';
-            state.bgAnimPersist = document.getElementById('bg-anim-persist-toggle').checked;
-
-            socket.emit('update-state', state);
-            log("Synchro OK ✓", "#34c759");
-            closePanel();
+            pushState();
         }
 
         // === PRÉVISUALISATION SÉQUENCE ===
         socket.on('start-sequence', (data) => {
             log("▶ Séquence: " + data.routine.name, "#007aff");
+            currentRun = { routine: data.routine, targetTime: data.targetTime };
             document.getElementById('logo-screen').style.display = 'none';
             document.getElementById('engine-screen').style.display = 'flex';
             runPreview(data.routine, data.targetTime);
@@ -3498,644 +3924,66 @@ Voici ce que je veux : `;
 
         socket.on('reset-sequence', () => {
             log("Reset reçu");
+            currentRun = null;
+            // Arrête la séquence en cours sur l'admin (sinon elle continuait et redirigeait l'admin à la fin).
+            if (currentSequenceFrame) window.cancelPreview = true;
             document.getElementById('engine-screen').style.display = 'none';
             document.getElementById('logo-screen').style.display = 'flex';
             document.body.className = '';
         });
 
-        // Store the animation frame ID globally so we can cancel it
-        let currentSequenceFrame = null;
+        // Aperçu : même moteur que la page spectateur (engine.js), sans vibration.
+        CCEngine.configure({ log: (m) => log(m), preview: true });
+        let currentSequenceFrame = null; // non nul pendant une séquence (lu par reset-sequence)
+
+        function previewEnd() {
+            currentSequenceFrame = null;
+            CCEngine.clearStepLayers();
+            document.getElementById('engine-screen').style.filter = 'none';
+        }
 
         function runPreview(routine, targetTime) {
-            let currentStepIdx = 0;
-            let stepStartTime = targetTime;
-            let lastLoggedStepIdx = -1;
-
-            // Kill any pre-existing loop
-            if (currentSequenceFrame) cancelAnimationFrame(currentSequenceFrame);
-
-            const cleanupPreview = () => {
-                document.body.className = '';
-                document.body.style.removeProperty('--breathing-color');
-                const emojiDiv = document.getElementById('emoji-display');
-                if (emojiDiv) { emojiDiv.innerText = ''; emojiDiv.style.fontSize = '15vh'; }
-                const mediaImg = document.getElementById('media-display');
-                if (mediaImg) mediaImg.style.display = 'none';
-                const videoVid = document.getElementById('video-display');
-                if (videoVid) { videoVid.style.display = 'none'; videoVid.pause(); }
-
-                const engineScreen = document.getElementById('engine-screen');
-                if (engineScreen) engineScreen.style.filter = 'none';
-
-                const kineticTextOverlay = document.getElementById('kinetic-text-overlay');
-                if (kineticTextOverlay) kineticTextOverlay.removeAttribute('data-value');
-
-                const vVid = document.getElementById('video-display');
-                if (vVid) {
-                    vVid.pause();
-                    vVid.removeAttribute('data-current-url');
-                    vVid.src = '';
-                }
-
-                // Bulletproof cleanup: hide ALL children of engine-screen and reset common inline styles
-                document.querySelectorAll('#engine-screen > *').forEach(el => {
-                    if (el && el.id !== 'debug-log') {
-                        el.style.display = 'none';
-                        el.style.animation = 'none';
-                        el.style.transform = 'none';
-                        el.classList.remove('active');
-                    }
-                });
-
-                // Specific resets for nested or special elements
-                const diceEl = document.getElementById('dice');
-                if (diceEl) { diceEl.style.animation = 'none'; diceEl.style.transform = 'none'; }
-
-                const heartSvg = document.getElementById('heart-svg');
-                if (heartSvg) { heartSvg.style.display = 'none'; heartSvg.classList.remove('active'); }
-
-                const puzzleContainer = document.getElementById('puzzle-container');
-                if (puzzleContainer) puzzleContainer.innerHTML = ''; // Clear puzzle pieces
-
-                const slotContainer = document.getElementById('slot-container');
-                if (slotContainer) slotContainer.innerText = '';
-
-                // Explicit cleanup for word-shuffle to avoid WebKit sticking bug
-                const wsOverlay = document.getElementById('word-shuffle-overlay');
-                const wsContent = document.getElementById('word-shuffle-content');
-                if (wsOverlay) wsOverlay.style.display = 'none';
-                if (wsContent) { wsContent.innerText = ''; wsContent.style.animation = 'none'; }
-
-                // Explicit cleanup for kinetic-text to avoid WebKit sticking bug
-                const kineticOverlay = document.getElementById('kinetic-text-overlay');
-                const kineticContent = document.getElementById('kinetic-text-content');
-                if (kineticOverlay) {
-                    kineticOverlay.style.display = 'none';
-                    kineticOverlay.removeAttribute('data-value');
-                }
-                if (kineticContent) {
-                    kineticContent.innerHTML = '';
-                    kineticContent.style.animation = 'none';
-                }
-            };
-
-            const update = () => {
-                const body = document.body; // Fix ReferenceError
-                if (window.cancelPreview) { // Stop condition
+            CCEngine.stop();
+            CCEngine.clearStepLayers();
+            window.cancelPreview = false; // un arrêt demandé avant ce lancement ne doit pas le tuer
+            currentSequenceFrame = 1;
+            CCEngine.run(routine, targetTime, {
+                now: () => Date.now() + serverOffset,
+                shouldStop: () => window.cancelPreview,
+                onStop: () => {
                     log("Prévisualisation interrompue.");
-                    cleanupPreview();
+                    previewEnd();
                     document.getElementById('settings-panel').classList.remove('preview-mode');
                     document.getElementById('close-preview-btn').style.display = 'none';
                     document.getElementById('engine-screen').style.display = 'none';
                     document.getElementById('logo-screen').style.display = 'flex';
-                    window.cancelPreview = false; // Reset flag
-                    return; // Stop animation loop immediately
-                }
-                const now = Date.now() + serverOffset;
-                if (now < targetTime) {
-                    currentSequenceFrame = requestAnimationFrame(update);
-                    return;
-                } // Wait until targetTime
-
-                const steps = routine.steps.filter(s => s.active);
-                if (currentStepIdx >= steps.length) {
+                    window.cancelPreview = false;
+                },
+                onFinish: () => {
+                    previewEnd();
                     if (routine.isPreview) {
                         log("Fin de l'étape de prévisualisation ✓", "#34c759");
-                        cleanupPreview();
                         stopPreview();
                         return;
                     }
                     if (state.redirectionUrl) {
                         log("Séquence terminée ✓ Redirection vers " + state.redirectionUrl, "#34c759");
-                        cleanupPreview();
                         window.location.href = state.redirectionUrl;
                         return;
                     }
-                    cleanupPreview();
                     document.getElementById('engine-screen').style.display = 'none';
                     document.getElementById('engine-screen').style.backgroundColor = 'transparent';
                     document.getElementById('logo-screen').style.display = 'flex';
                     log("Séquence terminée ✓", "#34c759");
-                    return;
                 }
-
-                const step = steps[currentStepIdx];
-                const elapsed = now - stepStartTime;
-
-                if (elapsed >= step.duration) {
-                    currentStepIdx++;
-                    stepStartTime += step.duration; // planning absolu : pas de dérive cumulée
-                    log("  ✓ " + step.type + " terminé en " + (elapsed / 1000).toFixed(1) + "s");
-
-                    if (step.persist) {
-                        log("  → Persist: ON (L'écran n'est pas effacé)");
-                    } else {
-                        log("  → Persist: OFF (Écran effacé)");
-                        cleanupPreview();
-                    }
-
-                    // Force the loop to pick up the next step next frame
-                    currentSequenceFrame = requestAnimationFrame(update);
-                    return;
-                }
-
-                if (lastLoggedStepIdx !== currentStepIdx) {
-                    log("Step " + (currentStepIdx + 1) + "/" + steps.length + ": " + step.type + " (" + step.duration + "ms)", "#007aff");
-                    lastLoggedStepIdx = currentStepIdx;
-                }
-                // Log timing every second
-                if (elapsed > 0 && elapsed % 1000 < 20) {
-                    log("  ⏱ " + step.type + ": " + (elapsed / 1000).toFixed(1) + "s / " + (step.duration / 1000).toFixed(1) + "s");
-                }
-
-                // Assuming renderStepPreview is a new function that encapsulates the rendering logic
-                // For now, we'll keep the original rendering logic here as the instruction doesn't define renderStepPreview
-                // and the provided snippet has a syntax error in that line.
-                // The instruction implies adding new logging and then calling renderStepPreview.
-                // To make the file syntactically correct, I will replace the original log line with the new logging.
-
-                // Original line: if (elapsed < 100) log("Step " + (currentStepIdx + 1) + "/" + steps.length + ": " + step.type);
-
-                const emojiDiv = document.getElementById('emoji-display');
-                const mediaImg = document.getElementById('media-display');
-                const videoVid = document.getElementById('video-display');
-
-                switch (step.type) {
-                    case 'blackout': document.body.className = 'blackout-bg'; break;
-                    case 'torch': document.body.className = 'torch-bg'; break;
-                    case 'heartbeat':
-                        if (step.active === false) break;
-                        const startSpeed = step.startSpeed || 1000;
-                        const endSpeed = step.endSpeed || 200;
-                        const hpProgress = Math.min(1, Math.max(0, elapsed / step.duration));
-                        const currentInterval = startSpeed - ((startSpeed - endSpeed) * hpProgress);
-
-                        if (!step._lastBeatTime || (elapsed - step._lastBeatTime >= currentInterval)) {
-                            step._lastBeatTime = elapsed;
-                            if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
-                            document.body.style.transform = 'scale(1.02)';
-                            setTimeout(() => document.body.style.transform = 'scale(1)', 100);
-                        }
-                        break;
-                    case 'flash':
-                        const flashDuration = step.duration;
-                        const flashCount = step.value || 1;
-                        const singleFlashDur = flashDuration / flashCount;
-                        const currentCycle = Math.floor(elapsed / singleFlashDur);
-                        const cycleProgress = (elapsed % singleFlashDur) / singleFlashDur;
-                        if (currentCycle < flashCount && cycleProgress < 0.5) document.body.className = 'flash-bg';
-                        else document.body.className = '';
-                        break;
-                    case 'emojis':
-                        document.body.className = '';
-                        document.getElementById('engine-screen').style.background = 'transparent';
-                        emojiDiv.style.display = 'block';
-                        const speed = step.speed || 1200;
-                        const emojisList = ['♠️', '♥️', '♣️', '♦️'];
-                        const currentTick = Math.floor(now / speed);
-                        const emojiChar = emojisList[currentTick % 4];
-                        emojiDiv.innerText = emojiChar;
-                        emojiDiv.className = (emojiChar === '♥️' || emojiChar === '♦️') ? 'red' : 'black';
-
-                        // Apply the same random jumping logic as the public side
-                        const randX = (Math.sin(currentTick) * 10000) % 1;
-                        const randY = (Math.cos(currentTick) * 10000) % 1;
-                        const randSize = (Math.sin(currentTick * 2) * 10000) % 1;
-                        const scale = 1 + Math.abs(randSize) * 4; // 1x to 5x scaling
-
-                        emojiDiv.style.position = 'absolute';
-                        emojiDiv.style.fontSize = (15 * scale) + 'vh';
-                        emojiDiv.style.left = (10 + Math.abs(randX) * 80) + 'vw';
-                        emojiDiv.style.top = (10 + Math.abs(randY) * 80) + 'vh';
-                        emojiDiv.style.transform = 'translate(-50%, -50%)';
-                        break;
-                    case 'shuffle':
-                        document.body.className = 'white-bg';
-                        document.getElementById('engine-screen').style.backgroundColor = 'transparent';
-                        mediaImg.style.display = 'block';
-                        const cards = ['AS', 'KH', '2J', 'QC', '7H', '3C'];
-                        mediaImg.src = `cards/${cards[Math.floor(now / 150) % cards.length]}.webp`;
-                        break;
-                    case 'reveal':
-                        document.body.className = 'white-bg';
-                        document.getElementById('engine-screen').style.backgroundColor = 'transparent';
-                        mediaImg.style.display = 'block';
-                        mediaImg.src = `cards/${step.value}.webp`;
-                        break;
-                    case 'video':
-                        videoVid.style.display = 'block';
-                        videoVid.style.objectFit = step.fitMode === 'cover' ? 'cover' : 'contain';
-                        // Initialisation sécurisée via attribut data
-                        if (videoVid.getAttribute('data-current-url') !== step.url) {
-                            videoVid.setAttribute('data-current-url', step.url);
-                            videoVid.src = step.url;
-                            videoVid.load();
-
-                            // Tentative de calage immédiat
-                            const startOffset = elapsed / 1000;
-                            if (startOffset > 0) videoVid.currentTime = startOffset;
-
-                            const playPromise = videoVid.play();
-                            if (playPromise !== undefined) {
-                                playPromise.catch(e => console.log("Video autoplay blocked/error", e));
-                            }
-                        } else {
-                            // Sync Loop : si décalage > 0.5s, on recale (utile si buffering ou retard chargement)
-                            const targetTime = elapsed / 1000;
-                            if (!videoVid.paused && !videoVid.seeking && Math.abs(videoVid.currentTime - targetTime) > 0.5) {
-                                videoVid.currentTime = targetTime;
-                            }
-                        }
-                        break;
-                    case 'words':
-                        emojiDiv.style.fontSize = '8vh';
-                        emojiDiv.className = '';
-                        const ab = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-                        const wl = (step.words || []).length > 0 ? step.words : ['MAGIE', 'MYSTÈRE', 'ILLUSION'];
-                        const fw = step.value || wl[wl.length - 1];
-                        const lPRaw = (step.letterPct || 60) / 100;
-                        const wPRaw = (step.wordPct || 30) / 100;
-                        const totalP = lPRaw + wPRaw;
-                        const lP = totalP >= 0.95 ? lPRaw * 0.85 / totalP : lPRaw;
-                        const wP = totalP >= 0.95 ? wPRaw * 0.85 / totalP : wPRaw;
-                        const sS = step.startSpeed || 800;
-                        const eS = step.endSpeed || 120;
-                        const fS = step.finalSize || 10;
-                        const prog = Math.min(1, elapsed / step.duration);
-                        if (prog < lP) {
-                            const p = prog / lP;
-                            const spd = sS * Math.pow(eS / sS, p);
-                            emojiDiv.innerText = ab[Math.floor(now / spd) % 26];
-                        } else if (prog < lP + wP) {
-                            const p = (prog - lP) / wP;
-                            const spd = (sS * 0.75) * Math.pow(eS / (sS * 0.75), p);
-                            emojiDiv.innerText = wl[Math.floor(now / spd) % wl.length];
-                        } else {
-                            emojiDiv.innerText = fw;
-                            emojiDiv.style.fontSize = fS + 'vh';
-                        }
-                        break;
-                    case 'invert-flash':
-                        const ifO = document.getElementById('invert-flash-overlay');
-                        const ifSpeed = step.speed || 180;
-                        if (Math.floor(now / ifSpeed) % 2 === 0) {
-                            ifO.style.display = 'block';
-                            document.getElementById('engine-screen').style.filter = 'invert(100%)';
-                        } else {
-                            ifO.style.display = 'none';
-                            document.getElementById('engine-screen').style.filter = 'none';
-                        }
-                        break;
-                    case 'smoke':
-                        const smokeO = document.getElementById('smoke-overlay');
-                        smokeO.style.display = 'block';
-                        smokeO.style.animation = 'smokeRise 4s infinite alternate ease-in-out';
-                        break;
-                    case 'kinetic-text':
-                        const kT = document.getElementById('kinetic-text-overlay');
-                        const kTC = document.getElementById('kinetic-text-content');
-                        if (kT.getAttribute('data-value') !== step.value) {
-                            kT.setAttribute('data-value', step.value || 'MAGIE');
-                            kTC.innerHTML = '';
-                            (step.value || 'MAGIE').split('').forEach((char, i) => {
-                                const span = document.createElement('span');
-                                span.innerText = char;
-                                span.style.display = 'inline-block';
-                                span.style.animation = `kineticBounce 0.5s ${i * 0.1}s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275)`;
-                                span.style.opacity = '0';
-                                span.style.transform = 'translateY(-50vh) scale(0.5)';
-                                kTC.appendChild(span);
-                            });
-                        }
-                        kT.style.display = 'flex';
-                        break;
-                    case 'word-shuffle':
-                        const wSO = document.getElementById('word-shuffle-overlay');
-                        const wSC = document.getElementById('word-shuffle-content');
-                        wSO.style.display = 'block';
-                        const wordList = step.value ? step.value.split(',').map(w => w.trim()) : ['SYNERGIE', 'CROISSANCE', 'INNOVATION', 'LEADERSHIP'];
-                        const wSpeed = step.speed || 120;
-                        const wsTick = Math.floor(now / wSpeed);
-                        const wsWord = wordList[wsTick % wordList.length];
-
-                        if (wSC.innerText !== wsWord) {
-                            const randX = (Math.sin(wsTick * 123.45) * 10000) % 1;
-                            const randY = (Math.cos(wsTick * 678.9) * 10000) % 1;
-                            const randSize = (Math.sin(wsTick * 321.0) * 10000) % 1;
-
-                            const scale = 0.5 + Math.abs(randSize) * 2;
-                            wSC.style.fontSize = (10 * scale) + 'vw';
-                            wSC.style.left = (15 + Math.abs(randX) * 70) + 'vw';
-                            wSC.style.top = (20 + Math.abs(randY) * 60) + 'vh';
-
-                            wSC.innerText = wsWord;
-                            wSC.style.animation = 'none';
-                            wSC.offsetHeight; // reflow
-                            wSC.style.animation = 'wordShuffleFlash 0.1s ease';
-                        }
-                        break;
-                    case 'arrow':
-                        const arrow = document.getElementById('arrow');
-                        arrow.style.display = 'block';
-                        if (step.value !== 'static') {
-                            arrow.style.animation = 'arrowBounce 1s infinite';
-                        } else {
-                            arrow.style.animation = 'none';
-                        }
-                        break;
-                    case 'heart':
-                        const heartSvg = document.getElementById('heart-svg');
-                        heartSvg.style.display = 'block';
-                        heartSvg.classList.add('active');
-                        setTimeout(() => {
-                            heartSvg.classList.remove('active');
-                            heartSvg.style.display = 'none';
-                        }, 3000);
-                        break;
-                    case 'countdown':
-                        const countdownDiv = document.getElementById('countdown-display');
-                        countdownDiv.style.display = 'block';
-                        const startFrom = step.startFrom || 3;
-                        const countInterval = step.duration / (startFrom + 1);
-                        const current = Math.ceil((step.duration - elapsed) / countInterval);
-                        countdownDiv.innerText = current > 0 ? current : '';
-                        break;
-                    case 'dice':
-                        const diceContainer = document.getElementById('dice-container');
-                        const diceEl = document.getElementById('dice');
-                        diceContainer.style.display = 'block';
-                        if (elapsed < 2000) {
-                            diceEl.style.animation = 'diceRoll 2s ease-out forwards';
-                        } else {
-                            const finalFace = step.finalFace || 6;
-                            const rotations = {
-                                1: 'rotateY(0deg) rotateX(0deg)',
-                                2: 'rotateY(180deg) rotateX(0deg)',
-                                3: 'rotateY(90deg) rotateX(0deg)',
-                                4: 'rotateY(-90deg) rotateX(0deg)',
-                                5: 'rotateY(0deg) rotateX(90deg)',
-                                6: 'rotateY(0deg) rotateX(-90deg)'
-                            };
-                            diceEl.style.transform = rotations[finalFace] || rotations[6];
-                            diceEl.style.animation = 'none';
-                        }
-                        break;
-                    case 'rippleFromLogo':
-                        const ripple = document.getElementById('ripple-overlay');
-                        const logoImg = document.querySelector('#logo-screen img');
-                        if (logoImg && elapsed === 0) {
-                            const rect = logoImg.getBoundingClientRect();
-                            ripple.style.left = (rect.left + rect.width / 2) + 'px';
-                            ripple.style.top = (rect.top + rect.height / 2) + 'px';
-                        }
-                        ripple.style.display = 'block';
-                        ripple.classList.add('active');
-                        setTimeout(() => {
-                            ripple.classList.remove('active');
-                            ripple.style.display = 'none';
-                        }, step.duration);
-                        break;
-                    case 'audio':
-                        const audioEl = document.getElementById('audio-player');
-
-                        const parseVol = (val, defaultVal) => {
-                            if (val === undefined || val === "") return defaultVal;
-                            const num = parseFloat(val);
-                            return num > 1 ? num / 100 : num; // Backwards compatible with legacy 0-100 scale
-                        };
-
-                        const startVol = parseVol(step.startVol, 0.5);
-                        const endVol = parseVol(step.endVol, 1.0);
-
-                        if (elapsed === 0) {
-                            audioEl.src = step.url || '';
-                            audioEl.volume = startVol;
-                            audioEl.play().catch(e => log('Audio error: ' + e.message));
-                        }
-
-                        const fadeMs = step.fadeMs !== undefined ? step.fadeMs : step.duration;
-                        const volProgress = fadeMs > 0 ? Math.min(elapsed / fadeMs, 1) : 1;
-                        audioEl.volume = startVol + (endVol - startVol) * volProgress;
-                        break;
-                    case 'text':
-                        const textDiv = document.getElementById('text-display');
-                        textDiv.style.display = 'block';
-                        textDiv.innerText = step.value || 'TEXTE';
-                        break;
-                    case 'pulse':
-                        body.classList.add('pulse-bg');
-                        break;
-                    case 'spiral':
-                        const spiralDiv = document.getElementById('spiral-overlay');
-                        spiralDiv.style.display = 'block';
-                        spiralDiv.classList.add('active');
-                        break;
-                    case 'color':
-                        const colorDiv = document.getElementById('color-overlay');
-                        colorDiv.style.display = 'block';
-                        colorDiv.style.backgroundColor = step.value || '#ff0000';
-                        break;
-                    case 'number':
-                        const numberDiv = document.getElementById('number-display');
-                        numberDiv.style.display = 'block';
-                        if (elapsed < step.duration - 1000) {
-                            numberDiv.innerText = Math.floor(Math.random() * 1000);
-                        } else {
-                            numberDiv.innerText = step.value || '42';
-                        }
-                        break;
-                    case 'breathing':
-                        body.classList.add('breathing-bg');
-                        break;
-                    case 'glitch':
-                        body.classList.add('glitch-bg');
-                        break;
-                    case 'ripple':
-                        const rippleCenter = document.getElementById('ripple-center');
-                        rippleCenter.style.display = 'block';
-                        rippleCenter.classList.add('active');
-                        break;
-                    case 'zoom':
-                        body.classList.add('zoom-bg');
-                        break;
-                    case 'shake':
-                        body.classList.add('shake-bg');
-                        break;
-                    case 'fade':
-                        const fadeDiv = document.getElementById('fade-overlay');
-                        fadeDiv.style.display = 'block';
-                        fadeDiv.style.backgroundColor = step.value || '#000';
-                        fadeDiv.classList.add('active');
-                        fadeDiv.style.opacity = Math.min(elapsed / (step.duration / 2), 1);
-                        break;
-                    case 'typing':
-                        const tDisplay = document.getElementById('typing-display');
-                        tDisplay.style.display = 'block';
-                        const fullText = String(step.value || '');
-                        const charCount = fullText.length;
-                        const msPerChar = step.duration / Math.max(charCount, 1);
-                        const charsToShow = Math.floor(elapsed / msPerChar);
-
-                        if (tDisplay._lastCharsToShow !== charsToShow && charsToShow <= charCount) {
-                            tDisplay._lastCharsToShow = charsToShow;
-                            tDisplay.innerText = fullText.substring(0, charsToShow);
-                            if (charsToShow > 0) {
-                                if (navigator.vibrate) navigator.vibrate(10);
-                                playTickSound();
-                            }
-                        }
-                        break;
-                    case 'cardFlip':
-                        const cardFlipContainer = document.getElementById('card-flip-container');
-                        cardFlipContainer.style.display = 'block';
-                        const cardFlip = document.getElementById('card-flip');
-                        cardFlip.innerHTML = `<img src="${step.value || 'cards/AC.webp'}" style="width:100%;height:100%;object-fit:contain;">`;
-                        break;
-                    case 'slot':
-                        const slotDiv = document.getElementById('slot-container');
-                        slotDiv.style.display = 'block';
-                        if (elapsed < step.duration - 1000) {
-                            const symbols = step.symbols || ['🍒', '🍋', '⭐'];
-                            slotDiv.innerText = symbols[Math.floor(Math.random() * symbols.length)].repeat(3);
-                        } else {
-                            const final = step.value || '⭐⭐⭐';
-                            slotDiv.innerText = final;
-                        }
-                        break;
-                    case 'pinpoint':
-                        const pinpoint = document.getElementById('pinpoint-target');
-                        pinpoint.style.display = 'block';
-                        pinpoint.style.left = (step.x || 50) + '%';
-                        pinpoint.style.top = (step.y || 50) + '%';
-                        break;
-                    case 'unlock':
-                        const unlockIcon = document.getElementById('unlock-icon');
-                        unlockIcon.style.display = 'block';
-                        if (elapsed > step.duration / 2) {
-                            unlockIcon.innerText = '🔓';
-                        }
-                        break;
-                    case 'mirror':
-                        body.classList.add(step.axis === 'v' ? 'mirror-v' : 'mirror-h');
-                        break;
-                    case 'wave':
-                        document.getElementById('wave-overlay').style.display = 'block';
-                        break;
-                    case 'sparkle':
-                        if (elapsed % 200 < 20) {
-                            const sparkle = document.createElement('div');
-                            sparkle.className = 'sparkle-particle';
-                            sparkle.style.left = Math.random() * 100 + '%';
-                            sparkle.style.top = '0px';
-                            document.getElementById('engine-screen').appendChild(sparkle);
-                            setTimeout(() => sparkle.remove(), 2000);
-                        }
-                        break;
-                    case 'fire':
-                        document.getElementById('fire-container').style.display = 'block';
-                        break;
-                    case 'beat':
-                        const bpm = step.bpm || 120;
-                        const beatInterval = 60000 / bpm;
-                        if (elapsed % beatInterval < 300) {
-                            body.classList.add('beat-flash');
-                            setTimeout(() => body.classList.remove('beat-flash'), 300);
-                        }
-                        break;
-                    case 'silence':
-                        const allAudio = document.querySelectorAll('audio');
-                        allAudio.forEach(a => a.pause());
-                        break;
-                    case 'staticNoise':
-                        document.getElementById('static-overlay').style.display = 'block';
-                        break;
-                    case 'eye':
-                        document.getElementById('eye-container').style.display = 'block';
-                        break;
-                    case 'puzzle':
-                        const puzzleContainer = document.getElementById('puzzle-container');
-                        puzzleContainer.style.display = 'block';
-                        if (elapsed === 0) {
-                            for (let i = 0; i < 4; i++) {
-                                const piece = document.createElement('div');
-                                piece.className = 'puzzle-piece';
-                                piece.style.left = (i % 2) * 50 + '%';
-                                piece.style.top = Math.floor(i / 2) * 50 + '%';
-                                puzzleContainer.appendChild(piece);
-                            }
-                        }
-                        break;
-                    case 'mask':
-                        const maskDiv = document.getElementById('mask-overlay');
-                        maskDiv.style.display = 'block';
-                        maskDiv.innerText = step.maskType || '🎭';
-                        break;
-                    case 'crystal':
-                        document.getElementById('crystal-ball').style.display = 'block';
-                        break;
-                    case 'snapshot':
-                        const snapFlash = document.getElementById('snapshot-flash');
-                        snapFlash.style.display = 'block';
-                        snapFlash.classList.add('active');
-                        setTimeout(() => {
-                            snapFlash.classList.remove('active');
-                            snapFlash.style.display = 'none';
-                        }, 500);
-                        break;
-                    case 'starfield':
-                        if (elapsed % 100 < 20) {
-                            const star = document.createElement('div');
-                            star.className = 'star';
-                            star.style.left = Math.random() * 100 + '%';
-                            star.style.top = Math.random() * 100 + '%';
-                            document.getElementById('engine-screen').appendChild(star);
-                            setTimeout(() => star.remove(), 3000);
-                        }
-                        break;
-                    case 'pause':
-                        // Pause: just wait, display nothing special
-                        break;
-                    case 'revealImage':
-                        const revealImgDiv = document.getElementById('reveal-image-display') || (() => {
-                            const d = document.createElement('div');
-                            d.id = 'reveal-image-display';
-                            d.style.cssText = 'position:absolute;width:100%;height:100%;display:flex;align-items:center;justify-content:center;';
-                            document.getElementById('engine-screen').appendChild(d);
-                            return d;
-                        })();
-                        revealImgDiv.style.display = 'flex';
-                        const images = step.images || [];
-                        const finalImg = step.value || images[images.length - 1] || '';
-                        if (elapsed < step.duration * 0.8 && images.length > 1) {
-                            const randomImg = images[Math.floor(Math.random() * images.length)];
-                            revealImgDiv.innerHTML = `<img src="${randomImg}" style="max-width:90%;max-height:90%;object-fit:contain;border-radius:12px;">`;
-                        } else {
-                            revealImgDiv.innerHTML = `<img src="${finalImg}" style="max-width:90%;max-height:90%;object-fit:contain;border-radius:12px;box-shadow:0 0 40px rgba(255,255,255,0.5);">`;
-                        }
-                        break;
-                    case 'stop':
-                        // Stop halts the sequence — display nothing, just wait
-                        cleanupPreview();
-                        // Stop terminates — don't auto-advance
-                        return;
-                }
-
-                if (elapsed >= step.duration && step.duration > 0) {
-                    currentStepIdx++;
-                    stepStartTime += step.duration; // planning absolu : pas de dérive cumulée
-                    cleanupPreview();
-                }
-                requestAnimationFrame(update);
-            };
-            if (currentSequenceFrame) cancelAnimationFrame(currentSequenceFrame); // Clear any existing animation frame
-            requestAnimationFrame(update);
+            });
         }
 
         function previewBgAnim() {
             const select = document.getElementById('bg-anim-select');
             const animClass = select.value;
             if (!animClass) {
-                alert("Sélectionnez d'abord une animation dans la liste.");
+                notify("Sélectionnez d'abord une animation dans la liste.", 'error');
                 return;
             }
             log("Test de l'animation de fond : " + animClass);
@@ -4169,7 +4017,7 @@ Voici ce que je veux : `;
             const tempRoutine = {
                 name: "Preview",
                 isPreview: true,
-                steps: [step]
+                steps: [Object.assign({}, step, { active: true })]
             };
 
             runPreview(tempRoutine, Date.now() + serverOffset + 50); // Start slightly in the future using synced time
@@ -4177,7 +4025,9 @@ Voici ce que je veux : `;
 
         function stopPreview() {
             window.cancelPreview = true;
-            if (currentSequenceFrame) cancelAnimationFrame(currentSequenceFrame);
+            CCEngine.stop();
+            previewEnd();
+            window.cancelPreview = false;
 
             if (document.getElementById('close-preview-btn')) document.getElementById('close-preview-btn').style.display = 'none';
             if (document.getElementById('engine-screen')) document.getElementById('engine-screen').style.zIndex = '500';
