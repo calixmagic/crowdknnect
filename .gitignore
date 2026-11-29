@@ -19,3 +19,4 @@ state.json
 # Secrets et fichiers envoyés
 ovh_config.php
 public/uploads/
+_sauvegardes/

@@ -1841,6 +1841,11 @@
             .fx-side > div:not(.fx-phone), .fx-use { flex: 1; }
             .fx-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
         }
+        /* Réglage avec vue sur la scène */
+        #settings-panel.peek { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+        #settings-panel.peek * { visibility: hidden; }
+        #settings-panel.peek .peek-keep, #settings-panel.peek .peek-keep * { visibility: visible; }
+        #settings-panel.peek .peek-keep { background: rgba(0,0,0,.75); border-radius: 12px; padding: 10px; }
     </style>
 </head>
 
@@ -2275,21 +2280,21 @@
         </div>
         <div class="row">
             <label>Animation de Fond</label>
-            <select id="bg-anim-select" onchange="setBgAnim(this.value)">
-                <option value="">Aucune</option>
-                <option value="anim-laser">Balayage Laser</option>
-                <option value="anim-battement-coeur">Battement Cœur</option>
-                <option value="anim-etoiles-filantes">Étoiles Filantes</option>
-                <option value="anim-glitch-bg">Glitch TV Fond</option>
-                <option value="anim-hyperspace">Hyperspace (GIF)</option>
-                <option value="anim-feu">Lumière Feu</option>
-                <option value="anim-vague">Ondulation Lente</option>
-                <option value="anim-pluie-matrix">Pluie Matrix</option>
-                <option value="anim-respiration">Pulse Lumineux</option>
-                <option value="anim-boussole">Radars Boussole</option>
-                <option value="anim-hypnose">Spirale Hypnose</option>
-                <option value="anim-mystique">Tourbillon Mystique</option>
-                <option value="anim-zoom-dezoom">Zoom Faible Logo</option>
+            <select id="bg-anim-select" onchange="setBgAnim(this.value); previewBgAnim()">
+                <option value="">🚫 Aucune</option>
+                <option value="anim-laser">🔦 Balayage Laser</option>
+                <option value="anim-battement-coeur">💓 Battement Cœur</option>
+                <option value="anim-etoiles-filantes">🌠 Étoiles Filantes</option>
+                <option value="anim-glitch-bg">📺 Glitch TV Fond</option>
+                <option value="anim-hyperspace">🚀 Hyperspace (GIF)</option>
+                <option value="anim-feu">🔥 Lumière Feu</option>
+                <option value="anim-vague">🌊 Ondulation Lente</option>
+                <option value="anim-pluie-matrix">💚 Pluie Matrix</option>
+                <option value="anim-respiration">✨ Pulse Lumineux</option>
+                <option value="anim-boussole">🧭 Radars Boussole</option>
+                <option value="anim-hypnose">🌀 Spirale Hypnose</option>
+                <option value="anim-mystique">🔮 Tourbillon Mystique</option>
+                <option value="anim-zoom-dezoom">🔍 Zoom Faible Logo</option>
             </select>
             <button class="btn btn-secondary" style="margin-top: 10px; font-size: 14px; padding: 10px;"
                 onclick="previewBgAnim()">👁️ Prévisualiser l'animation</button>
@@ -2780,6 +2785,34 @@
             const v = document.getElementById('new-step-value');
             if (v && e && e[3]) v.focus();
         }
+
+
+        // Voir derrière le panneau pendant un réglage (zoom, flou, animation de fond…)
+        let peekTimer = null;
+        function peek(el, ms, done) {
+            const panel = document.getElementById('settings-panel');
+            const row = el.closest('.row') || el.parentElement;
+            document.querySelectorAll('.peek-keep').forEach(r => r.classList.remove('peek-keep'));
+            row.classList.add('peek-keep');
+            panel.classList.add('peek');
+            clearTimeout(peekTimer);
+            if (ms) peekTimer = setTimeout(() => { unpeek(); if (done) done(); }, ms);
+        }
+        function unpeek() {
+            clearTimeout(peekTimer);
+            document.getElementById('settings-panel').classList.remove('peek');
+            document.querySelectorAll('.peek-keep').forEach(r => r.classList.remove('peek-keep'));
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('#settings-panel input[type=range]').forEach(r => {
+                r.addEventListener('pointerdown', () => peek(r));
+                r.addEventListener('touchstart', () => peek(r), { passive: true });
+                const off = () => { clearTimeout(peekTimer); peekTimer = setTimeout(unpeek, 700); };
+                r.addEventListener('pointerup', off);
+                r.addEventListener('touchend', off);
+                r.addEventListener('change', off);
+            });
+        });
 
         let currentRun = null;       // { routine, targetTime } de la séquence en cours
         let resetArmedUntil = 0;
@@ -3887,11 +3920,12 @@ Voici ce que je veux : `;
         }
 
         function toggleGuide() {
-            document.getElementById('step-guide').classList.toggle('active');
+            document.getElementById('step-guide').classList.toggle('visible');
         }
 
         // === FULLSCREEN & HIDE ADDRESS BAR TACTIC ===
         function requestFullscreenAndScroll() {
+            if (!matchMedia('(pointer: coarse)').matches) return; // jamais de plein écran sur ordinateur
             try {
                 if (document.documentElement.requestFullscreen) {
                     document.documentElement.requestFullscreen().catch(e => console.log(e));
@@ -4218,22 +4252,12 @@ Voici ce que je veux : `;
         function previewBgAnim() {
             const select = document.getElementById('bg-anim-select');
             const animClass = select.value;
-            if (!animClass) {
-                notify("Sélectionnez d'abord une animation dans la liste.", 'error');
-                return;
-            }
+            if (!animClass) { updateUI(); return; }
             log("Test de l'animation de fond : " + animClass);
-            document.getElementById('settings-panel').classList.add('preview-mode');
-
-            // Force display background container with the chosen class
             const bgContainer = document.getElementById('bg-anim-container');
             bgContainer.className = 'bg-anim-container ' + animClass;
             bgContainer.style.display = 'block';
-
-            setTimeout(() => {
-                document.getElementById('settings-panel').classList.remove('preview-mode');
-                updateUI(); // Restore original state based on config
-            }, 5000);
+            peek(select, 4000, () => updateUI());
         }
 
         function previewStep(idx) {

@@ -24,7 +24,7 @@
             overflow: hidden;
             user-select: none;
             -webkit-user-select: none;
-            transition: background-color 0.5s ease;
+            transition: none;
         }
 
         .screen {
@@ -1523,7 +1523,7 @@
         }
 
         function enableNoSleep() {
-            if (noSleepActive) return;
+            // Toujours relancer : iOS met la vidéo en pause et relâche le WakeLock quand l'écran est quitté.
             // Vidéo silence.mp4 (fonctionne sur iOS Safari)
             if (!noSleepVideo) noSleepVideo = createNoSleepVideo();
             const p = noSleepVideo.play();
@@ -1535,7 +1535,7 @@
                 console.log("NoSleep vidéo non supporté (normal sur desktop)");
             });
             // Bonus: WakeLock API (Chrome, Safari 16.4+)
-            if ('wakeLock' in navigator) {
+            if ('wakeLock' in navigator && (!wakeLockSentinel || wakeLockSentinel.released)) {
                 navigator.wakeLock.request('screen').then(s => {
                     wakeLockSentinel = s;
                     log("WakeLock API activé ✓");
@@ -1552,6 +1552,7 @@
 
         // === FULLSCREEN & HIDE ADDRESS BAR TACTIC ===
         function requestFullscreenAndScroll() {
+            if (!matchMedia('(pointer: coarse)').matches) return; // jamais de plein écran sur ordinateur
             try {
                 if (document.documentElement.requestFullscreen) {
                     document.documentElement.requestFullscreen().catch(e => console.log(e));
@@ -1967,6 +1968,15 @@
             });
             parent.postMessage({ apercuReady: true }, location.origin);
         }
+        // Bande noire en bas sur iPhone : la zone derrière la barre Safari affiche le fond de <html>.
+        // On recopie en continu le fond de <body> sur <html>.
+        (function syncHtmlBg() {
+            const body = document.getElementById('main-body');
+            const copy = () => { document.documentElement.style.backgroundColor = getComputedStyle(body).backgroundColor; };
+            new MutationObserver(copy).observe(body, { attributes: true, attributeFilter: ['class', 'style'] });
+            body.addEventListener('transitionend', copy);
+            copy();
+        })();
     </script>
 </body>
 
