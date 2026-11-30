@@ -905,9 +905,13 @@
     // run(routine, targetTime, { now, onFinish, shouldStop, onStop, onStep })
     // Planning absolu : chaque étape démarre à targetTime + somme des durées précédentes.
     // Un appareil en retard rattrape au lieu de décaler la suite.
+    // Pause / reprise / saut : décalage de l'horloge de la séquence (même base de temps pour tous les téléphones)
+    let timeShift = 0, pausedAt = null;
     function run(routine, targetTime, o) {
         o = o || {};
-        const now = o.now || (() => Date.now());
+        const rawNow = o.now || (() => Date.now());
+        timeShift = 0; pausedAt = null;
+        const now = () => (pausedAt !== null ? pausedAt : rawNow()) - timeShift;
         const runId = ++activeRunId;
         // Copie des étapes : le moteur y range son état (_audioStarted...), il ne doit pas salir la routine source.
         const steps = (routine.steps || []).filter(s => s.active).map(s => Object.assign({}, s));
@@ -963,6 +967,9 @@
     window.CCEngine = {
         configure: function (o) { Object.assign(opts, o || {}); },
         run: run, stop: stop, isRunning: isRunning,
+        pause: (at) => { if (pausedAt === null) pausedAt = at; },
+        resume: (shift) => { if (pausedAt !== null) { pausedAt = null; timeShift += shift; } },
+        skip: (ms) => { timeShift -= ms; },
         renderStep: renderStep, clearStepLayers: clearStepLayers, preloadMosaic: (url) => loadMosaicImage(url).catch(() => { })
     };
 })();

@@ -1464,10 +1464,8 @@
 
         <!-- Écran 4 : Final -->
         <div id="final-screen" class="screen">
-            <h2 style="margin-bottom:20px;">MERCI !</h2>
-            <a href="https://www.instagram.com/calix_magicien/" target="_blank" class="final-btn btn-insta">S'ABONNER
-                SUR
-                INSTAGRAM</a>
+            <h2 id="final-title" style="margin-bottom:20px;">MERCI !</h2>
+            <a id="final-btn1" href="https://www.instagram.com/calix_magicien/" target="_blank" class="final-btn btn-insta">S'ABONNER SUR INSTAGRAM</a>
             <a id="redirection-btn" href="#" target="_blank" class="final-btn btn-google">PARTAGER MON AVIS</a>
             <p style="margin-top:20px; font-size:12px; color:#888;" onclick="window.location.reload()">Rejouer</p>
         </div>
@@ -1953,11 +1951,12 @@
             document.querySelectorAll('audio').forEach(a => a.pause()); // Stop audio
             document.getElementById('engine-screen').classList.remove('active');
             // document.getElementById('final-screen').classList.add('active'); // Skipped per user request
-            if (config.redirectionUrl) {
-                window.location.href = config.redirectionUrl;
-            } else {
-                document.getElementById('final-screen').classList.add('active'); // Fallback only if no URL
-            }
+            // 47 : écran final réglable ; redirection après un délai (0 = immédiate)
+            const fs = config.finalScreen || {};
+            const delay = Number(fs.delay) || 0;
+            if (config.redirectionUrl && delay === 0) { window.location.href = config.redirectionUrl; return; }
+            document.getElementById('final-screen').classList.add('active');
+            if (config.redirectionUrl) setTimeout(() => { if (!sequenceRunning) window.location.href = config.redirectionUrl; }, delay * 1000);
         }
 
         // === GLOBAL TOUCH TRAILS ===
@@ -2113,6 +2112,27 @@
                 document.getElementById('main-body').className = 'blackout-bg';
             });
         }
+        // 47 : textes et liens de l'écran final
+        function applyFinalScreen() {
+            const fs = config.finalScreen;
+            if (!fs) return;
+            document.getElementById('final-title').textContent = fs.title || 'MERCI !';
+            const b1 = document.getElementById('final-btn1'), b2 = document.getElementById('redirection-btn');
+            b1.textContent = fs.btn1Label || ''; b1.href = fs.btn1Url || '#'; b1.style.display = fs.btn1Label && fs.btn1Url ? '' : 'none';
+            b2.textContent = fs.btn2Label || ''; b2.href = fs.btn2Url || config.redirectionUrl || '#'; b2.style.display = fs.btn2Label && (fs.btn2Url || config.redirectionUrl) ? '' : 'none';
+        }
+        socket.on('state-update', () => setTimeout(applyFinalScreen, 0));
+        // 44 : pause / reprise / étape suivante
+        const pausedMedia = new Set();
+        socket.on('seq-pause', (d) => {
+            CCEngine.pause(d.at);
+            document.querySelectorAll('audio, video').forEach(m => { if (!m.paused) { pausedMedia.add(m); m.pause(); } });
+        });
+        socket.on('seq-resume', (d) => {
+            CCEngine.resume(d.shift);
+            pausedMedia.forEach(m => m.play().catch(() => { })); pausedMedia.clear();
+        });
+        socket.on('seq-shift', (d) => CCEngine.skip(d.delta));
     </script>
 </body>
 

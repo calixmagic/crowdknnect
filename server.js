@@ -389,7 +389,7 @@ function adminView() {
 // Les spectateurs ne reçoivent jamais les routines avant le déclenchement :
 // elles contiennent le secret du tour (carte révélée, mot final...).
 const PUBLIC_KEYS = ['logoUrl', 'logoBlur', 'connectLogoUrl', 'logoVisible', 'logoZoom', 'redirectionUrl',
-    'tagline', 'connectTagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'debug', 'mosaic'];
+    'tagline', 'connectTagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'debug', 'mosaic', 'finalScreen'];
 
 // Sons et vidéos de la routine active, pour que les téléphones les chargent à l'avance.
 // Seules les adresses des fichiers lourds sont envoyées : ni l'ordre, ni les cartes, ni les textes.
@@ -416,7 +416,7 @@ function publicState() {
 let currentSequence = null;
 
 function activeSequence() {
-    if (currentSequence && Date.now() > currentSequence.endTime) currentSequence = null;
+    if (currentSequence && !currentSequence.pausedAt && Date.now() > currentSequence.endTime) currentSequence = null;
     return currentSequence;
 }
 
@@ -447,6 +447,8 @@ const STATE_VALIDATORS = {
     connectTagline: isStr(500),
     bgColor: isStr(64),
     bgAnim: (v) => isStr(64)(v) && /^[a-zA-Z0-9_-]*$/.test(v),
+    finalScreen: (v) => v && typeof v === 'object' && isNum(0, 60)(v.delay) && ['title', 'btn1Label', 'btn2Label'].every(k => isStr(120)(v[k])) &&
+        ['btn1Url', 'btn2Url'].every(k => isSafeUrl(2000)(v[k])),
     media: (v) => Array.isArray(v) && v.length <= 500 && v.every(m => m && typeof m === 'object' && isSafeUrl(2000)(m.url) && (m.name === undefined || isStr(300)(m.name))),
     mosaic: (v) => v && typeof v === 'object' && isBool(v.enabled) && Number.isInteger(v.rows) && v.rows >= 1 && v.rows <= 60 &&
         Number.isInteger(v.seats) && v.seats >= 1 && v.seats <= 120 && isBool(v.rowLetters) && isBool(v.seat1Left),
@@ -476,7 +478,10 @@ io.on('connection', (socket) => {
     socket.emit('state-update', publicState());
 
     const running = activeSequence();
-    if (running) socket.emit('start-sequence', running.payload);
+    if (running) {
+        socket.emit('start-sequence', running.payload);
+        if (running.pausedAt) socket.emit('seq-pause', { at: running.pausedAt });
+    }
 
     // Broadcast total connections
     updateConnectionCount();
@@ -584,6 +589,40 @@ io.on('connection', (socket) => {
         saveState();
         io.emit('reset-sequence');
         broadcastState();
+    });
+
+    // 44 : pause, reprise et saut d'étape en direct
+    adminOn('seq-pause', () => {
+        const seq = activeSequence();
+        if (!seq || seq.pausedAt) return;
+        seq.pausedAt = Date.now();
+        io.emit('seq-pause', { at: seq.pausedAt });
+    });
+    adminOn('seq-resume', () => {
+        const seq = activeSequence();
+        if (!seq || !seq.pausedAt) return;
+        const shift = Date.now() - seq.pausedAt;
+        seq.pausedAt = null;
+        seq.payload.targetTime += shift;
+        seq.endTime += shift;
+        io.emit('seq-resume', { shift });
+    });
+    adminOn('seq-skip', () => {
+        const seq = activeSequence();
+        if (!seq) return;
+        const elapsed = (seq.pausedAt || Date.now()) - seq.payload.targetTime;
+        if (elapsed < 0) return;
+        let acc = 0;
+        for (const st of seq.payload.routine.steps) {
+            if (!st || !st.active) continue;
+            acc += Math.max(0, Number(st.duration) || 0);
+            if (acc > elapsed) break;
+        }
+        const remaining = acc - elapsed;
+        if (remaining <= 0) return;
+        seq.payload.targetTime -= remaining;
+        seq.endTime -= remaining;
+        io.emit('seq-shift', { delta: remaining });
     });
 
     // 27 : STOP d'urgence, écran noir pour tout le monde

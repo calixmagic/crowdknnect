@@ -1891,6 +1891,11 @@
         .media-item button.armed { background: #ff3b30; color: #fff; }
         @keyframes tapOk { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
         .tap-ok { animation: tapOk .35s ease-out; }
+        /* Lot 7 */
+        .quick-values { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+        .quick-values label { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #ddd; }
+        .quick-values label > select, .quick-values label > input { flex: 1; margin: 0; }
+        .history-box > label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #aaa; }
     </style>
 </head>
 
@@ -2043,6 +2048,11 @@
                     <div id="remote-time" class="remote-time"></div>
                 </div>
                 <button type="button" id="remote-go" class="remote-go" onclick="remoteGo()">GO</button>
+                <div class="remote-row" id="live-row">
+                    <button type="button" id="pause-btn" class="btn btn-secondary" onclick="togglePause()">⏸ Pause</button>
+                    <button type="button" class="btn btn-secondary" onclick="socket.emit('seq-skip')">⏭ Étape suivante</button>
+                </div>
+                <div id="quick-values" class="quick-values"></div>
                 <div class="remote-row">
                     <button type="button" class="btn btn-secondary" onclick="remoteRoutine(-1)">◀ Précédente</button>
                     <button type="button" class="btn btn-secondary" onclick="remoteRoutine(1)">Suivante ▶</button>
@@ -2416,6 +2426,16 @@
         </div>
         <div class="row"><label>URL Redirection Finale</label><input type="text" id="redir-url-input"
                 placeholder="https://g.page/..."></div>
+        <div class="history-box">
+            <b>🏁 Écran final</b>
+            <p class="mosaic-help">Affiché à la fin de la routine. Avec une URL de redirection : délai 0 = redirection immédiate, sinon l'écran reste ce nombre de secondes.</p>
+            <label>Délai avant redirection (s)<input type="number" id="final-delay" min="0" max="60" value="0"></label>
+            <label>Titre<input type="text" id="final-title-input" value="MERCI !"></label>
+            <div class="mosaic-grid-fields"><label>Bouton 1 : texte<input type="text" id="final-btn1-label" value="S'ABONNER SUR INSTAGRAM"></label>
+                <label>Bouton 1 : lien<input type="text" id="final-btn1-url" value="https://www.instagram.com/calix_magicien/"></label></div>
+            <div class="mosaic-grid-fields"><label>Bouton 2 : texte<input type="text" id="final-btn2-label" value="PARTAGER MON AVIS"></label>
+                <label>Bouton 2 : lien (vide = URL de redirection)<input type="text" id="final-btn2-url" value=""></label></div>
+        </div>
         <div class="row">
             <label>Afficher les logs de timing (Admin)</label>
             <label class="switch" style="margin:0;">
@@ -2532,6 +2552,12 @@
             state.bgAnim = val('bg-anim-select') || '';
             const persist = document.getElementById('bg-anim-persist-toggle');
             if (persist) state.bgAnimPersist = persist.checked;
+            if (document.getElementById('final-delay')) state.finalScreen = {
+                delay: Math.min(60, Math.max(0, parseFloat(val('final-delay')) || 0)),
+                title: (val('final-title-input') || '').slice(0, 120),
+                btn1Label: (val('final-btn1-label') || '').slice(0, 120), btn1Url: (val('final-btn1-url') || '').trim(),
+                btn2Label: (val('final-btn2-label') || '').slice(0, 120), btn2Url: (val('final-btn2-url') || '').trim()
+            };
             const mEl = document.getElementById('mosaic-enabled');
             if (mEl) state.mosaic = {
                 enabled: mEl.checked,
@@ -2574,7 +2600,7 @@
         function updateSettingsUI() { updateUI(); }
 
         // Tout champ des réglages globaux s'enregistre seul dès qu'on le quitte.
-        const AUTOSAVE_FIELDS = ['mosaic-enabled', 'mosaic-rows', 'mosaic-seats', 'mosaic-letters', 'mosaic-left', 'delay-input', 'zoom-range', 'blur-range', 'logo-url-input', 'connect-logo-url-input',
+        const AUTOSAVE_FIELDS = ['final-delay', 'final-title-input', 'final-btn1-label', 'final-btn1-url', 'final-btn2-label', 'final-btn2-url', 'mosaic-enabled', 'mosaic-rows', 'mosaic-seats', 'mosaic-letters', 'mosaic-left', 'delay-input', 'zoom-range', 'blur-range', 'logo-url-input', 'connect-logo-url-input',
             'admin-connect-logo-url-input', 'redir-url-input', 'connect-tagline-input', 'tagline-input',
             'bg-color-input', 'bg-anim-select', 'bg-anim-persist-toggle'];
         document.addEventListener('DOMContentLoaded', () => {
@@ -2767,7 +2793,7 @@
             const ph = document.getElementById('tl-playhead');
             if (!ph) return;
             const routine = state.routines && state.routines[state.activeRoutineIndex];
-            const elapsed = currentRun ? serverNow() - currentRun.targetTime : -1;
+            const elapsed = currentRun ? runNow() - currentRun.targetTime : -1;
             if (!routine || !currentRun || currentRun.routine.name !== routine.name || elapsed < 0) { ph.style.display = 'none'; return; }
             const blocks = document.querySelectorAll('#tl-track .tl-block');
             let acc = 0;
@@ -3047,7 +3073,7 @@
         // ===================== Lot 6 : confort admin =====================
         // 32 : annuler / rétablir (50 pas, en mémoire de ce téléphone)
         const GLOBAL_KEYS = ['sequenceDelay', 'logoZoom', 'logoBlur', 'logoUrl', 'connectLogoUrl', 'adminConnectLogoUrl', 'redirectionUrl',
-            'connectTagline', 'tagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'mosaic'];
+            'connectTagline', 'tagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'mosaic', 'finalScreen'];
         const undoStack = [], redoStack = [];
         let lastSnap = null, applyingUndo = false;
         function snapState() { return JSON.stringify({ routines: state.routines, activeRoutineIndex: state.activeRoutineIndex, g: GLOBAL_KEYS.map(k => state[k]) }); }
@@ -3206,6 +3232,40 @@
             b.classList.remove('tap-ok'); void b.offsetWidth; b.classList.add('tap-ok');
         }, true);
 
+
+        // ===================== Lot 7 : scène =====================
+        // 44 : pause / reprise / étape suivante
+        function runNow() { return (currentRun && currentRun.pausedAt) ? currentRun.pausedAt : serverNow(); }
+        function togglePause() { socket.emit(currentRun && currentRun.pausedAt ? 'seq-resume' : 'seq-pause'); }
+        function setPauseBtn() { const b = document.getElementById('pause-btn'); if (b) b.textContent = currentRun && currentRun.pausedAt ? '▶ Reprendre' : '⏸ Pause'; }
+        socket.on('seq-pause', (d) => { if (currentRun) currentRun.pausedAt = d.at; CCEngine.pause(d.at); setPauseBtn(); refreshRemote(); });
+        socket.on('seq-resume', (d) => { if (currentRun) { currentRun.pausedAt = null; currentRun.targetTime += d.shift; } CCEngine.resume(d.shift); setPauseBtn(); refreshRemote(); });
+        socket.on('seq-shift', (d) => { if (currentRun) currentRun.targetTime -= d.delta; CCEngine.skip(d.delta); refreshRemote(); });
+        socket.on('start-sequence', () => setTimeout(setPauseBtn, 0));
+
+        // 45 : changer la carte ou le mot de la routine active depuis l'onglet Show
+        const QUICK_TYPES = { reveal: 'Carte', cardFlip: 'Carte', text: 'Texte', 'kinetic-text': 'Texte animé', words: 'Mot final', glitch: 'Message', number: 'Nombre', countdown: 'Départ', slot: 'Résultat' };
+        function renderQuickValues() {
+            const box = document.getElementById('quick-values');
+            if (!box || (document.activeElement && box.contains(document.activeElement))) return;
+            const r = state.routines && state.routines[state.activeRoutineIndex];
+            const items = r ? r.steps.map((s, i) => ({ s, i })).filter(x => x.s.active && QUICK_TYPES[x.s.type]) : [];
+            if (!items.length) { box.innerHTML = ''; return; }
+            const cardOpts = (cur) => CARD_SUITS.map(su => CARD_RANKS.map(rk => { const c = rk + su[0]; return `<option value="${c}"${c === cur ? ' selected' : ''}>${cardLabel(c)}</option>`; }).join('')).join('');
+            box.innerHTML = '<div class="remote-label">Valeurs du tour</div>' + items.map(({ s, i }) => {
+                const lab = `${STEP_ICONS[s.type] || ''} ${QUICK_TYPES[s.type]}`;
+                if (s.type === 'reveal' || s.type === 'cardFlip') return `<label>${lab}<select onchange="setQuickValue(${i}, this.value)">${cardOpts(cardCodeOf(s.value))}</select></label>`;
+                return `<label>${lab}<input type="text" value="${String(s.value || '').replace(/"/g, '&quot;')}" onchange="setQuickValue(${i}, this.value)"></label>`;
+            }).join('');
+        }
+        function setQuickValue(i, v) {
+            const s = state.routines[state.activeRoutineIndex].steps[i];
+            if (!s) return;
+            s.value = s.type === 'cardFlip' ? 'cards/' + v + '.webp' : v;
+            scheduleSave(0); renderSteps();
+            notify('Valeur changée ✓', 'ok');
+        }
+
         let currentRun = null;       // { routine, targetTime } de la séquence en cours
         let resetArmedUntil = 0;
 
@@ -3227,7 +3287,7 @@
             if (currentRun) {
                 const steps = currentRun.routine.steps.filter(s => s && s.active);
                 const total = steps.reduce((sum, s) => sum + Math.max(0, Number(s.duration) || 0), 0);
-                const elapsed = serverNow() - currentRun.targetTime;
+                const elapsed = runNow() - currentRun.targetTime;
                 if (elapsed < 0) {
                     running = true;
                     stepEl.textContent = 'Départ dans ' + fmtSec(Math.ceil(-elapsed / 100) / 10) + ' s';
@@ -3530,6 +3590,14 @@
                 document.getElementById('mosaic-left').checked = !!m.seat1Left;
             }
             drawMosaicPreview();
+            if (state.finalScreen && document.getElementById('final-delay') && !(document.activeElement && document.activeElement.id.startsWith('final-'))) {
+                const f = state.finalScreen;
+                document.getElementById('final-delay').value = f.delay;
+                document.getElementById('final-title-input').value = f.title;
+                document.getElementById('final-btn1-label').value = f.btn1Label; document.getElementById('final-btn1-url').value = f.btn1Url;
+                document.getElementById('final-btn2-label').value = f.btn2Label; document.getElementById('final-btn2-url').value = f.btn2Url;
+            }
+            renderQuickValues();
             document.getElementById('zoom-val').innerText = state.logoZoom || 100;
             if (document.getElementById('blur-range')) {
                 document.getElementById('blur-range').value = state.logoBlur || 0;
