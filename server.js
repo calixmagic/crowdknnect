@@ -129,6 +129,7 @@ app.get(/^\/cards\/([A-Za-z0-9]+)\.(jpg|webp)$/, (req, res, next) => {
 app.use('/cards', express.static(path.join(__dirname, 'cards'), { maxAge: 7 * DAY }));
 // Fichiers envoyés : nom unique, donc cache très long.
 app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: 365 * DAY, immutable: true }));
+app.get('/healthz', (req, res) => res.set('Cache-Control', 'no-store').send('ok'));
 
 // Mosaïque : les téléphones lisent les pixels de l'image. Une image hébergée sur OVH (autre domaine)
 // serait illisible pour eux ; ce relais la sert depuis notre domaine. Limité au dossier d'envoi OVH.
@@ -326,25 +327,60 @@ async function loadInitialState() {
 // Démarrer le chargement
 loadInitialState();
 
-function saveState() {
-    // 1. Sauvegarde locale (sur Render, ça peut s'effacer après veille, mais utile)
-    fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), (err) => {
-        if (err) console.error(`[SERVER] Erreur d'écriture state.json local:`, err);
-    });
-
-    // 2. Sauvegarde OVH (Si configuré, c'est la vraie persistance absolue)
-    if (OVH_ENABLED) {
-        fetch(`${OVH_SYNC_URL}?action=savestate`, {
+// Témoin de la sauvegarde OVH, envoyé aux admins : off | pending | ok | error
+let ovhStatus = { state: OVH_ENABLED ? 'ok' : 'off', at: null, error: null };
+let ovhTimer = null;
+function setOvhStatus(st, error) {
+    ovhStatus = { state: st, at: Date.now(), error: error || null };
+    if (typeof io !== 'undefined') io.to('admins').emit('ovh-status', ovhStatus);
+}
+async function pushToOvh(attempt) {
+    try {
+        const res = await fetch(`${OVH_SYNC_URL}?action=savestate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Sync-Key': OVH_SYNC_KEY },
             body: JSON.stringify(state)
-        }).then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') console.log(`[SERVER] Sauvegarde synchronisée sur OVH avec succès.`);
-                else console.log(`[SERVER] Retour inattendu de OVH:`, data);
-            })
-            .catch(err => console.error(`[SERVER] Erreur lors de l'envoi de l'état vers OVH:`, err.message));
+        });
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error('réponse OVH inattendue');
+        console.log(`[SERVER] Sauvegarde OVH OK.`);
+        setOvhStatus('ok');
+    } catch (err) {
+        console.error(`[SERVER] Sauvegarde OVH échouée (essai ${attempt}) :`, err.message);
+        if (attempt < 4) setTimeout(() => pushToOvh(attempt + 1), [0, 2000, 5000, 15000][attempt]);
+        else setOvhStatus('error', err.message);
     }
+}
+
+function saveState() {
+    // 1. Sauvegarde locale (sur Render, elle s'efface à la mise en veille)
+    fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), (err) => {
+        if (err) console.error(`[SERVER] Erreur d'écriture state.json local:`, err);
+    });
+    // 2. Sauvegarde OVH (la vraie persistance) : regroupée sur 800 ms, puis jusqu'à 4 essais
+    if (OVH_ENABLED) {
+        setOvhStatus('pending');
+        clearTimeout(ovhTimer);
+        ovhTimer = setTimeout(() => pushToOvh(1), 800);
+    }
+}
+
+// --- 29 : historique des 10 derniers états des routines (au plus un toutes les 2 min)
+const HISTORY_MAX = 10, HISTORY_GAP = 2 * 60 * 1000;
+function snapshotRoutines(force) {
+    if (!Array.isArray(state.history)) state.history = [];
+    const last = state.history[0];
+    const json = JSON.stringify(state.routines);
+    if (last && JSON.stringify(last.routines) === json) return;
+    if (!force && last && Date.now() - last.at < HISTORY_GAP) return;
+    state.history.unshift({ at: Date.now(), activeRoutineIndex: state.activeRoutineIndex, routines: JSON.parse(json) });
+    state.history.length = Math.min(state.history.length, HISTORY_MAX);
+}
+// Vue admin : l'historique complet reste sur le serveur, l'admin n'en reçoit que le résumé
+function adminView() {
+    const { history, ...rest } = state;
+    rest.historyMeta = (history || []).map((h, i) => ({ i, at: h.at, names: h.routines.map(r => r.name), steps: h.routines.reduce((n, r) => n + r.steps.length, 0) }));
+    return rest;
 }
 
 // ---------------------------------------------------------------------------
@@ -385,7 +421,7 @@ function activeSequence() {
 }
 
 function broadcastState() {
-    io.to('admins').emit('state-update', state);
+    io.to('admins').emit('state-update', adminView());
     io.to('spectators').emit('state-update', publicState());
 }
 
@@ -455,8 +491,12 @@ io.on('connection', (socket) => {
             socket.data.isAdmin = true;
             socket.leave('spectators');
             socket.join('admins');
+            updateConnectionCount();
             reply({ ok: true, token });
-            socket.emit('state-update', state);
+            socket.emit('state-update', adminView());
+            socket.emit('ovh-status', ovhStatus);
+            socket.emit('server-status', serverStatus());
+            touchAwake();
         };
 
         if (payload && verifyAdminToken(payload.token)) return grant(payload.token);
@@ -483,6 +523,7 @@ io.on('connection', (socket) => {
                 console.warn(`[SECURITY] "${event}" refusé pour ${socket.id} (non authentifié)`);
                 return;
             }
+            touchAwake();
             handler(...args);
         });
     };
@@ -495,6 +536,7 @@ io.on('connection', (socket) => {
             console.log("[SERVER] Tentative d'écrasement par un état vide ou invalide bloquée.");
             return reply({ ok: false, error: 'État invalide' });
         }
+        if (JSON.stringify(clean.routines) !== JSON.stringify(state.routines)) snapshotRoutines(false);
         state = { ...state, ...clean };
         state.activeRoutineIndex = Number(state.activeRoutineIndex) || 0;
         if (state.activeRoutineIndex >= state.routines.length) state.activeRoutineIndex = 0;
@@ -543,6 +585,31 @@ io.on('connection', (socket) => {
         broadcastState();
     });
 
+    // 27 : STOP d'urgence, écran noir pour tout le monde
+    adminOn('admin-stop', () => {
+        currentSequence = null;
+        console.log('[SERVER] STOP d\'urgence');
+        io.emit('emergency-stop');
+    });
+    // 29 : restaurer une version de l'historique (l'état actuel est gardé avant)
+    adminOn('restore-history', (idx, ack) => {
+        const reply = typeof ack === 'function' ? ack : () => { };
+        const h = Array.isArray(state.history) && state.history[Number(idx)];
+        if (!h) return reply({ ok: false, error: 'Version introuvable' });
+        const chosen = JSON.parse(JSON.stringify(h));
+        snapshotRoutines(true);
+        state.routines = chosen.routines;
+        state.activeRoutineIndex = Math.min(chosen.activeRoutineIndex || 0, state.routines.length - 1);
+        saveState();
+        broadcastState();
+        reply({ ok: true });
+    });
+    // 24 : mesure de latence pour l'écran de vérification
+    socket.on('ping-check', (ack) => { if (typeof ack === 'function') ack(Date.now()); });
+    adminOn('server-status', () => socket.emit('server-status', serverStatus()));
+    // 25 : téléphone prêt (a touché « Participer » : son débloqué, anti-veille actif)
+    socket.on('ready', () => { if (!socket.data.isAdmin) { socket.data.ready = true; updateConnectionCount(); } });
+
     // Mosaïque : chaque téléphone indique sa place (rang, siège)
     socket.on('seat', (p) => {
         if (p === null) { socket.data.seat = null; return sendSeatMap(); }
@@ -573,10 +640,26 @@ function sendSeatMap(now) {
 }
 
 function updateConnectionCount() {
-    const count = io.engine.clientsCount;
-    console.log(`[SERVER] Spectateurs connectés: ${count}`);
-    io.emit('spectator-count', { count: count });
+    let count = 0, ready = 0;
+    for (const [, sock] of io.sockets.sockets) {
+        if (sock.data.isAdmin) continue;
+        count++;
+        if (sock.data.ready) ready++;
+    }
+    console.log(`[SERVER] Spectateurs connectés: ${count} (prêts : ${ready})`);
+    io.emit('spectator-count', { count, ready });
 }
+
+// --- 23 : empêcher Render de s'endormir pendant 6 h après le dernier geste admin
+const AWAKE_HOURS = 6;
+let awakeUntil = 0;
+function touchAwake() { awakeUntil = Date.now() + AWAKE_HOURS * 3600 * 1000; }
+function serverStatus() { return { awakeUntil, uptime: Math.round(process.uptime()), ovh: ovhStatus }; }
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || '';
+setInterval(() => {
+    if (!SELF_URL || Date.now() > awakeUntil) return;
+    fetch(SELF_URL.replace(/\/$/, '') + '/healthz').catch(() => { });
+}, 10 * 60 * 1000);
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {

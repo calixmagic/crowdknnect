@@ -1343,6 +1343,10 @@
                 transform: translate(-50%, -50%) scale(2);
             }
         }
+        /* 26 : bandeau de reconnexion */
+        #net-banner { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translate(-50%, -150%); z-index: 99999;
+            background: rgba(30,30,30,.85); color: #ddd; font-size: 12px; padding: 6px 12px; border-radius: 999px; transition: transform .3s; pointer-events: none; }
+        #net-banner.show { transform: translate(-50%, 0); }
         /* Place du spectateur (mosaïque) */
         #seat-screen { z-index: 600; background: #000; padding: 24px; }
         .seat-box { width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
@@ -1380,6 +1384,8 @@
                     style="display: none; width: 100%; height: 100%; object-fit: contain; transition: transform 0.2s ease-out;">
             </div>
         </div>
+
+        <div id="net-banner" role="status">Connexion perdue… reconnexion</div>
 
         <!-- Écran 1b : Place du spectateur (mosaïque) -->
         <div id="seat-screen" class="screen">
@@ -1625,6 +1631,7 @@
 
             // Priority 4: NoSleep and Logo UI
             enableNoSleep();
+            socket.emit('ready');
             updateLogoDisplay();
 
             // Priority 5: charger les médias pendant que le public attend
@@ -2089,6 +2096,22 @@
             } catch (e) {
                 msg.textContent = 'Lecture impossible : tapez votre place.';
             }
+        }
+        // === 25 : téléphone prêt ; 26 : bandeau de reconnexion ; 27 : STOP d'urgence ===
+        if (!APERCU) {
+            let netTimer = null;
+            const banner = document.getElementById('net-banner');
+            socket.on('disconnect', () => { clearTimeout(netTimer); netTimer = setTimeout(() => banner.classList.add('show'), 1500); });
+            socket.on('connect', () => {
+                clearTimeout(netTimer); banner.classList.remove('show');
+                if (hasStarted) socket.emit('ready');
+            });
+            socket.on('emergency-stop', () => {
+                try { resetStage(); } catch (e) { }
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById('engine-screen').classList.add('active');
+                document.getElementById('main-body').className = 'blackout-bg';
+            });
         }
     </script>
 </body>

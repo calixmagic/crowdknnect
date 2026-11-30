@@ -1856,6 +1856,22 @@
         .mosaic-check input { width: auto; flex: none; margin: 0; }
         .mosaic-count { font-size: 13px; color: #34c759; font-weight: 600; }
         .mosaic-canvas { width: 100%; max-width: 360px; align-self: center; border-radius: 6px; image-rendering: pixelated; }
+        /* Lot 5 : fiabilité */
+        #stop-btn { display: none; position: fixed; left: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 2147483600; width: 62px; height: 62px; border-radius: 50%; border: 3px solid #fff; background: #ff3b30; color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 1px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+        body.authed #stop-btn { display: block; }
+        .ovh-badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #222; color: #aaa; }
+        .ovh-badge.ok { color: #34c759; } .ovh-badge.pending { color: #ffcc00; } .ovh-badge.error { color: #ff453a; }
+        .check-box { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+        .check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+        .check-list li.ok { color: #34c759; } .check-list li.ko { color: #ff453a; } .check-list li.warn { color: #ffcc00; }
+        .history-box { margin: 10px 0 20px; padding: 14px; border: 1px solid #333; border-radius: 12px; background: #151515; display: flex; flex-direction: column; gap: 8px; }
+        .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+        .history-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+        .history-list li span { display: flex; flex-direction: column; }
+        .history-list li small { color: #888; font-size: 11px; }
+        .history-list li button { width: auto; padding: 8px 12px; font-size: 12px; margin: 0; }
+        .history-list li button.armed { background: #ff3b30; color: #fff; }
+        .history-list li.empty { color: #777; }
     </style>
 </head>
 
@@ -1876,6 +1892,7 @@
     <div id="debug-log">Admin init...</div>
 
     <div id="close-preview-btn" onclick="stopPreview()">FERMER PRÉVISUALISATION</div>
+    <button type="button" id="stop-btn" onclick="emergencyStop()" aria-label="STOP d'urgence : écran noir pour tout le monde">STOP</button>
 
     <!-- Écran 1 : Participer -->
     <div id="connect-screen" class="screen active" style="cursor: pointer;">
@@ -1986,7 +2003,7 @@
             <h2>Magic Lab</h2>
             <div id="connection-count"
                 style="font-size:12px; background:#222; padding:4px 10px; border-radius:20px; color:#34c759;">👤 1</div>
-            <div id="save-status" class="save-status ok">✓ Enregistré</div>
+            <div id="save-status" class="save-status ok">✓ Enregistré</div><div id="ovh-status" class="ovh-badge" title="Sauvegarde OVH">☁</div>
             <button type="button" class="panel-close" onclick="closePanel()" aria-label="Fermer le panneau">×</button>
         </div>
         <nav class="tabs" id="panel-tabs">
@@ -2013,6 +2030,10 @@
                 <button type="button" id="remote-reset" class="btn btn-secondary" onclick="remoteReset()">↺ Remettre à zéro</button>
             </div>
         <div class="row"><label>Délai d'Entrée (s)</label><input type="number" id="delay-input" value="2" step="0.5">
+        </div>
+        <div class="check-box">
+            <button type="button" class="btn btn-secondary" onclick="runPreShowCheck()">🔎 Vérifier avant le show</button>
+            <ul id="check-list" class="check-list"></ul>
         </div>
         <div class="mosaic-box">
             <div class="mosaic-head"><b>🧩 Mosaïque géante</b>
@@ -2333,6 +2354,11 @@
         </div>
 
         <div class="tab-pane" data-tab="avance">
+        <div class="history-box">
+            <b>🕘 Historique des routines</b>
+            <p class="mosaic-help">Une version est gardée toutes les 2 minutes de modification (10 dernières). Restaurer garde aussi la version actuelle.</p>
+            <ul id="history-list" class="history-list"></ul>
+        </div>
         <div class="row" style="margin-top: 20px;"><label style="color:#34c759;">Image de Connexion (Accueil Admin) :
                 Galerie</label>
             <div class="file-input-wrapper"><button class="btn btn-secondary">CHOISIR IMAGE</button><input type="file"
@@ -2891,6 +2917,91 @@
             paintSeats();
         }
 
+
+        // ===================== Lot 5 : fiabilité =====================
+        let lastCounts = { count: 0, ready: 0 }, ovhState = null, serverState = null;
+        socket.on('ovh-status', (st) => {
+            ovhState = st;
+            const el = document.getElementById('ovh-status');
+            if (!el) return;
+            const map = { ok: ['ok', '☁ ✓', 'Sauvegarde OVH à jour'], pending: ['pending', '☁ …', 'Envoi vers OVH en cours'], error: ['error', '☁ ⚠', 'Sauvegarde OVH échouée : ' + (st.error || '')], off: ['error', '☁ off', 'Sauvegarde OVH désactivée (OVH_SYNC_KEY absente)'] };
+            const [cls, txt, title] = map[st.state] || map.off;
+            el.className = 'ovh-badge ' + cls; el.textContent = txt; el.title = title;
+        });
+        socket.on('server-status', (st) => { serverState = st; });
+
+        // 27 : STOP d'urgence
+        function emergencyStop() {
+            socket.emit('admin-stop');
+            if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+            notify('STOP : écran noir chez tout le monde. GO ou Remettre à zéro pour reprendre.', 'error');
+        }
+        socket.on('emergency-stop', () => {
+            currentRun = null;
+            if (currentSequenceFrame) window.cancelPreview = true;
+            refreshRemote();
+        });
+
+        // 24 : vérification avant le show
+        function pingOnce() {
+            return new Promise((ok) => { const t = performance.now(); let done = false;
+                socket.emit('ping-check', () => { done = true; ok(performance.now() - t); });
+                setTimeout(() => { if (!done) ok(null); }, 3000); });
+        }
+        async function runPreShowCheck() {
+            const ul = document.getElementById('check-list');
+            const line = (ok, txt) => `<li class="${ok === true ? 'ok' : ok === false ? 'ko' : 'warn'}">${ok === true ? '✓' : ok === false ? '✗' : '⚠'} ${txt}</li>`;
+            ul.innerHTML = '<li class="warn">… vérification en cours</li>';
+            const out = [];
+            out.push(line(socket.connected, socket.connected ? 'Serveur joignable' : 'Serveur injoignable'));
+            const pings = [];
+            for (let i = 0; i < 5; i++) { const p = await pingOnce(); if (p !== null) pings.push(p); }
+            const avg = pings.length ? Math.round(pings.reduce((a, b) => a + b, 0) / pings.length) : null;
+            out.push(line(avg === null ? false : avg < 300 ? true : null, avg === null ? 'Latence : pas de réponse' : 'Latence : ' + avg + ' ms' + (avg >= 300 ? ' (réseau lent)' : '')));
+            socket.emit('server-status');
+            await new Promise(r => setTimeout(r, 400));
+            if (serverState) {
+                const until = new Date(serverState.awakeUntil);
+                out.push(line(serverState.awakeUntil > Date.now(), 'Serveur gardé éveillé jusqu\'à ' + until.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })));
+            }
+            const o = ovhState || { state: 'off' };
+            out.push(line(o.state === 'ok' ? true : o.state === 'pending' ? null : false, o.state === 'ok' ? 'Routines sauvegardées sur OVH' : o.state === 'pending' ? 'Sauvegarde OVH en cours' : o.state === 'off' ? 'Sauvegarde OVH désactivée' : 'Sauvegarde OVH en échec'));
+            out.push(line(lastCounts.count > 0 ? (lastCounts.ready === lastCounts.count ? true : null) : null, lastCounts.count + ' téléphone(s) connecté(s), ' + (lastCounts.ready || 0) + ' prêt(s)'));
+            const r = state.routines && state.routines[state.activeRoutineIndex];
+            if (r) {
+                const urls = [];
+                r.steps.filter(s => s.active).forEach(s => { [s.url, s.value].forEach(v => { if (typeof v === 'string' && /\.(mp3|m4a|wav|ogg|mp4|webm|mov|jpe?g|png|gif|webp)(\?.*)?$/i.test(v)) urls.push(v); }); });
+                let bad = [];
+                await Promise.all(urls.map(async u => { try { const res = await fetch(/^https?:/.test(u) && !u.startsWith(location.origin) ? '/mosaic-src?u=' + encodeURIComponent(u) : u, { method: 'HEAD' }); if (!res.ok) bad.push(u); } catch (e) { bad.push(u); } }));
+                const ext = urls.filter(u => /^https?:/.test(u) && !u.startsWith(location.origin) && !u.includes('/uploads/'));
+                bad = bad.filter(u => !ext.includes(u));
+                out.push(line(bad.length === 0, urls.length ? (bad.length ? 'Médias introuvables : ' + bad.map(u => u.split('/').pop()).join(', ') : urls.length + ' média(s) de « ' + r.name + ' » trouvés') : 'Aucun média à charger dans « ' + r.name + ' »'));
+                if (ext.length) out.push(line(null, ext.length + ' média(s) hébergés ailleurs, non vérifiés'));
+            }
+            ul.innerHTML = out.join('');
+        }
+
+        // 29 : historique
+        function renderHistory() {
+            const ul = document.getElementById('history-list');
+            if (!ul) return;
+            const h = state.historyMeta || [];
+            ul.innerHTML = h.length ? h.map(x => `<li><span>${new Date(x.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}<small>${x.names.length} routine(s), ${x.steps} étapes : ${x.names.slice(0, 3).join(', ')}${x.names.length > 3 ? '…' : ''}</small></span>
+                <button type="button" class="btn btn-secondary" data-i="${x.i}" onclick="restoreHistory(this)">Restaurer</button></li>`).join('') : '<li class="empty">Aucune version gardée pour l\'instant.</li>';
+        }
+        function restoreHistory(btn) {
+            if (!btn.classList.contains('armed')) {
+                btn.classList.add('armed'); btn.textContent = 'Confirmer ?';
+                setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Restaurer'; }, 3000);
+                return;
+            }
+            socket.emit('restore-history', Number(btn.dataset.i), (res) => {
+                if (res && res.ok) notify('Version restaurée ✓ (la précédente est gardée dans l\'historique)', 'ok');
+                else notify('Restauration impossible : ' + ((res && res.error) || ''), 'error');
+            });
+        }
+        socket.on('state-update', () => setTimeout(renderHistory, 0));
+
         let currentRun = null;       // { routine, targetTime } de la séquence en cours
         let resetArmedUntil = 0;
 
@@ -3014,7 +3125,9 @@
                     adminToken = res.token;
                     try { localStorage.setItem(ADMIN_TOKEN_KEY, adminToken); } catch (e) { }
                     document.getElementById('pin-gate').style.display = 'none';
+                    document.body.classList.add('authed');
                 } else {
+                    document.body.classList.remove('authed');
                     adminToken = '';
                     try { localStorage.removeItem(ADMIN_TOKEN_KEY); } catch (e) { }
                     showPinGate(payload.pin !== undefined ? ((res && res.error) || 'PIN incorrect.') : '');
@@ -3116,7 +3229,9 @@
 
         socket.on('spectator-count', (data) => {
             const el = document.getElementById('connection-count');
-            if (el) el.innerText = "👤 " + data.count;
+            if (el) el.innerText = "👤 " + data.count + (data.ready !== undefined ? " · ✓ " + data.ready : "");
+            if (el) el.title = data.count + " téléphones connectés, " + (data.ready || 0) + " prêts (ont touché Participer)";
+            lastCounts = data;
             log("Spectateurs: " + data.count);
         });
 
