@@ -1872,6 +1872,25 @@
         .history-list li button { width: auto; padding: 8px 12px; font-size: 12px; margin: 0; }
         .history-list li button.armed { background: #ff3b30; color: #fff; }
         .history-list li.empty { color: #777; }
+        /* Lot 6 */
+        .hist-btn { width: 34px; height: 30px; padding: 0; margin: 0; border-radius: 8px; border: 1px solid #333; background: #1c1c1e; color: #fff; font-size: 16px; }
+        .hist-btn:disabled { opacity: .3; }
+        .routine-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .routine-tools button, .routine-tools select { width: auto; margin: 0; padding: 7px 10px; font-size: 12px; border-radius: 8px; border: 1px solid #333; background: #1c1c1e; color: #ddd; }
+        .routine-tools select { flex: 1 1 100%; }
+        .routine-tools button.armed { background: #ff3b30; color: #fff; }
+        #upload-bar { display: none; position: fixed; top: 0; left: 0; right: 0; height: 4px; z-index: 2147483647; background: rgba(255,255,255,.1); }
+        #upload-bar > div { height: 100%; width: 0; background: #0a84ff; transition: width .2s; }
+        .media-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+        .media-item { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+        .media-item img, .media-ico { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #222; display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; }
+        .media-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .media-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+        .media-meta small { color: #888; }
+        .media-item button { width: auto; margin: 0; padding: 6px 10px; font-size: 12px; border-radius: 8px; border: 1px solid #333; background: #1c1c1e; color: #ddd; }
+        .media-item button.armed { background: #ff3b30; color: #fff; }
+        @keyframes tapOk { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
+        .tap-ok { animation: tapOk .35s ease-out; }
     </style>
 </head>
 
@@ -1892,6 +1911,7 @@
     <div id="debug-log">Admin init...</div>
 
     <div id="close-preview-btn" onclick="stopPreview()">FERMER PRÉVISUALISATION</div>
+    <div id="upload-bar"><div></div></div>
     <button type="button" id="stop-btn" onclick="emergencyStop()" aria-label="STOP d'urgence : écran noir pour tout le monde">STOP</button>
 
     <!-- Écran 1 : Participer -->
@@ -2003,7 +2023,7 @@
             <h2>Magic Lab</h2>
             <div id="connection-count"
                 style="font-size:12px; background:#222; padding:4px 10px; border-radius:20px; color:#34c759;">👤 1</div>
-            <div id="save-status" class="save-status ok">✓ Enregistré</div><div id="ovh-status" class="ovh-badge" title="Sauvegarde OVH">☁</div>
+            <button type="button" id="undo-btn" class="hist-btn" onclick="undo()" title="Annuler (Cmd+Z)" disabled>↶</button><button type="button" id="redo-btn" class="hist-btn" onclick="redo()" title="Rétablir (Cmd+Maj+Z)" disabled>↷</button><div id="save-status" class="save-status ok">✓ Enregistré</div><div id="ovh-status" class="ovh-badge" title="Sauvegarde OVH">☁</div>
             <button type="button" class="panel-close" onclick="closePanel()" aria-label="Fermer le panneau">×</button>
         </div>
         <nav class="tabs" id="panel-tabs">
@@ -2056,6 +2076,21 @@
             <label>Routine Active <span class="add-link" onclick="addRoutine()">+ Nouvelle</span> <span class="add-link"
                     onclick="openAIModal()" style="color:#0f0; margin-left: 10px;">✨ IA</span></label>
             <select id="routine-select" onchange="switchRoutine(this.value)"></select>
+            <div class="routine-tools">
+                <button type="button" onclick="renameRoutine()">✏️ Renommer</button>
+                <button type="button" onclick="duplicateRoutine()">⧉ Dupliquer</button>
+                <button type="button" id="del-routine-btn" onclick="deleteRoutine(this)">🗑 Supprimer</button>
+                <button type="button" onclick="exportRoutine()">⬇ Exporter</button>
+                <button type="button" onclick="document.getElementById('import-routine-file').click()">⬆ Importer</button>
+                <input type="file" id="import-routine-file" accept=".json,application/json" style="display:none" onchange="importRoutine(this)">
+                <select id="template-select" onchange="addFromTemplate(this)">
+                    <option value="">📋 Nouvelle depuis un modèle…</option>
+                    <option value="carte">🃏 Carte révélée</option>
+                    <option value="mot">🔤 Mot révélé</option>
+                    <option value="nombre">🔢 Nombre révélé</option>
+                    <option value="lumiere">💡 Jeu de lumière</option>
+                </select>
+            </div>
         </div>
 
         <div class="row" id="routine-tags-row" style="display:none;">
@@ -2355,6 +2390,11 @@
 
         <div class="tab-pane" data-tab="avance">
         <div class="history-box">
+            <b>📚 Bibliothèque de médias</b>
+            <p class="mosaic-help">Tous les fichiers envoyés ou utilisés. « Copier » met l'adresse dans le presse-papiers pour la coller dans une étape.</p>
+            <div id="media-list" class="media-list"></div>
+        </div>
+        <div class="history-box">
             <b>🕘 Historique des routines</b>
             <p class="mosaic-help">Une version est gardée toutes les 2 minutes de modification (10 dernières). Restaurer garde aussi la version actuelle.</p>
             <ul id="history-list" class="history-list"></ul>
@@ -2507,6 +2547,7 @@
             if (!state.routines || state.routines.length === 0) { setSaveStatus('error', '⚠ Aucune routine'); return; }
             if (!state.routines[state.activeRoutineIndex]) state.activeRoutineIndex = 0;
             collectGlobalFields();
+            recordUndo();
             const seq = ++saveSeq;
             let answered = false;
             setSaveStatus('pending', 'Enregistrement…');
@@ -3002,6 +3043,169 @@
         }
         socket.on('state-update', () => setTimeout(renderHistory, 0));
 
+
+        // ===================== Lot 6 : confort admin =====================
+        // 32 : annuler / rétablir (50 pas, en mémoire de ce téléphone)
+        const GLOBAL_KEYS = ['sequenceDelay', 'logoZoom', 'logoBlur', 'logoUrl', 'connectLogoUrl', 'adminConnectLogoUrl', 'redirectionUrl',
+            'connectTagline', 'tagline', 'bgColor', 'bgAnim', 'bgAnimPersist', 'mosaic'];
+        const undoStack = [], redoStack = [];
+        let lastSnap = null, applyingUndo = false;
+        function snapState() { return JSON.stringify({ routines: state.routines, activeRoutineIndex: state.activeRoutineIndex, g: GLOBAL_KEYS.map(k => state[k]) }); }
+        function recordUndo() {
+            const snap = snapState();
+            if (!applyingUndo && lastSnap && snap !== lastSnap) {
+                undoStack.push(lastSnap); if (undoStack.length > 50) undoStack.shift();
+                redoStack.length = 0;
+            }
+            lastSnap = snap;
+            updateUndoButtons();
+        }
+        function updateUndoButtons() {
+            const u = document.getElementById('undo-btn'), r = document.getElementById('redo-btn');
+            if (u) u.disabled = !undoStack.length;
+            if (r) r.disabled = !redoStack.length;
+        }
+        function applySnap(json) {
+            const d = JSON.parse(json);
+            state.routines = d.routines; state.activeRoutineIndex = d.activeRoutineIndex;
+            GLOBAL_KEYS.forEach((k, i) => { if (d.g[i] === undefined) delete state[k]; else state[k] = d.g[i]; });
+            editingStepIdx = null;
+            updateUI(); renderSteps();
+            applyingUndo = true; pushState(); applyingUndo = false;
+            lastSnap = snapState(); updateUndoButtons();
+        }
+        function undo() { if (!undoStack.length) return; redoStack.push(snapState()); applySnap(undoStack.pop()); notify('↶ Annulé'); }
+        function redo() { if (!redoStack.length) return; undoStack.push(snapState()); applySnap(redoStack.pop()); notify('↷ Rétabli'); }
+        document.addEventListener('keydown', (e) => {
+            if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+            if (/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+            e.preventDefault(); e.shiftKey ? redo() : undo();
+        });
+        socket.on('state-update', () => { if (!applyingUndo) setTimeout(() => { lastSnap = snapState(); updateUndoButtons(); }, 0); });
+
+        // 39 : gérer les routines
+        const curRoutine = () => state.routines[state.activeRoutineIndex];
+        const freshIds = (steps) => steps.map((s, i) => Object.assign({}, s, { id: Date.now() + i }));
+        async function renameRoutine() {
+            const r = curRoutine(); if (!r) return;
+            const name = await askText('Nouveau nom de la routine', r.name);
+            if (!name || name === r.name) return;
+            r.name = name; scheduleSave(0); updateUI(); notify('Routine renommée ✓', 'ok');
+        }
+        function duplicateRoutine() {
+            const r = curRoutine(); if (!r) return;
+            const copy = JSON.parse(JSON.stringify(r));
+            copy.id = Date.now(); copy.name = r.name + ' (copie)'; copy.steps = freshIds(copy.steps);
+            state.routines.splice(state.activeRoutineIndex + 1, 0, copy);
+            state.activeRoutineIndex++;
+            scheduleSave(0); updateUI(); renderSteps(); notify('Routine dupliquée ✓', 'ok');
+        }
+        function deleteRoutine(btn) {
+            if (state.routines.length <= 1) { notify('Impossible : il faut garder au moins une routine.', 'error'); return; }
+            if (!btn.classList.contains('armed')) {
+                btn.classList.add('armed'); btn.textContent = '🗑 Confirmer ?';
+                setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🗑 Supprimer'; }, 3000);
+                return;
+            }
+            const name = curRoutine().name;
+            state.routines.splice(state.activeRoutineIndex, 1);
+            state.activeRoutineIndex = Math.max(0, state.activeRoutineIndex - 1);
+            btn.classList.remove('armed'); btn.textContent = '🗑 Supprimer';
+            scheduleSave(0); updateUI(); renderSteps();
+            notify(`« ${name} » supprimée (↶ pour annuler)`, 'ok');
+        }
+        function exportRoutine() {
+            const r = curRoutine(); if (!r) return;
+            const blob = new Blob([JSON.stringify({ crowdconnect: 1, routine: r }, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'routine-' + r.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '.json';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        }
+        async function importRoutine(input) {
+            const file = input.files && input.files[0]; input.value = '';
+            if (!file) return;
+            try {
+                const data = JSON.parse(await file.text());
+                const list = data.routine ? [data.routine] : Array.isArray(data.routines) ? data.routines : (data.steps ? [data] : []);
+                const ok = list.filter(r => r && typeof r.name === 'string' && Array.isArray(r.steps) && r.steps.every(s => s && typeof s.type === 'string'));
+                if (!ok.length) throw new Error('aucune routine dans ce fichier');
+                ok.forEach(r => state.routines.push({ id: Date.now() + Math.random(), name: r.name, tags: r.tags, steps: freshIds(r.steps) }));
+                state.activeRoutineIndex = state.routines.length - 1;
+                scheduleSave(0); updateUI(); renderSteps();
+                notify(ok.length + ' routine(s) importée(s) ✓', 'ok');
+            } catch (e) { notify('Import impossible : ' + e.message, 'error'); }
+        }
+
+        // 40 : modèles de routines
+        const ROUTINE_TEMPLATES = {
+            carte: { name: 'Carte révélée', steps: [{ type: 'emojis', duration: 3000 }, { type: 'shuffle', duration: 4000 }, { type: 'reveal', duration: 8000, value: 'AS' }, { type: 'arrow', duration: 4000 }] },
+            mot: { name: 'Mot révélé', steps: [{ type: 'word-shuffle', duration: 4000, value: 'Synergie,Croissance,Innovation,Leadership,Stratégie,Agilité' }, { type: 'blackout', duration: 1000 }, { type: 'kinetic-text', duration: 5000, value: 'MAGIE' }] },
+            nombre: { name: 'Nombre révélé', steps: [{ type: 'countdown', duration: 3000, value: '3' }, { type: 'slot', duration: 4000, value: '⭐⭐⭐' }, { type: 'number', duration: 5000, value: '7' }] },
+            lumiere: { name: 'Jeu de lumière', steps: [{ type: 'blackout', duration: 3000 }, { type: 'torch', duration: 5000 }, { type: 'flash', duration: 2000, value: 3 }, { type: 'blackout', duration: 2000 }] }
+        };
+        function addFromTemplate(sel) {
+            const t = ROUTINE_TEMPLATES[sel.value]; sel.value = '';
+            if (!t) return;
+            state.routines.push({ id: Date.now(), name: t.name, steps: freshIds(t.steps.map(s => Object.assign({ active: true }, s))) });
+            state.activeRoutineIndex = state.routines.length - 1;
+            scheduleSave(0); updateUI(); renderSteps();
+            notify(`Routine « ${t.name} » créée : règle la carte, le mot ou le nombre dans ses étapes.`, 'ok');
+        }
+
+        // 41 : bibliothèque de médias
+        function allMedia() {
+            const seen = new Map();
+            (state.media || []).forEach(m => seen.set(m.url, m));
+            const add = (u, kind) => { if (typeof u === 'string' && /\/uploads\/|\.(mp3|m4a|wav|ogg|mp4|webm|mov|jpe?g|png|gif|webp)(\?.*)?$/i.test(u) && !u.startsWith('data:') && !seen.has(u)) seen.set(u, { url: u, kind, name: u.split('/').pop() }); };
+            ['logoUrl', 'connectLogoUrl', 'adminConnectLogoUrl'].forEach(k => add(state[k], 'image'));
+            (state.routines || []).forEach(r => r.steps.forEach(s => { add(s.url, s.type === 'audio' ? 'audio' : s.type === 'video' ? 'video' : 'image'); add(s.value, 'image'); (s.images || []).forEach(u => add(u, 'image')); }));
+            return [...seen.values()];
+        }
+        function mediaUsed(url) {
+            if (['logoUrl', 'connectLogoUrl', 'adminConnectLogoUrl'].some(k => state[k] === url)) return 'logo';
+            for (const r of state.routines || []) for (const s of r.steps) if (s.url === url || s.value === url || (s.images || []).includes(url)) return r.name;
+            return '';
+        }
+        function renderMediaList() {
+            const box = document.getElementById('media-list');
+            if (!box) return;
+            const list = allMedia();
+            box.innerHTML = list.length ? list.map((m, i) => {
+                const isImg = m.kind === 'image' || /\.(jpe?g|png|gif|webp)(\?.*)?$/i.test(m.url);
+                const used = mediaUsed(m.url);
+                const prev = isImg ? `<img src="${m.url}" alt="" loading="lazy">` : `<span class="media-ico">${/\.(mp4|webm|mov)/i.test(m.url) ? '🎬' : '🔊'}</span>`;
+                return `<div class="media-item">${prev}<div class="media-meta"><b>${(m.name || '').replace(/</g, '&lt;')}</b><small>${used ? 'utilisé : ' + used.replace(/</g, '&lt;') : 'non utilisé'}${m.size ? ' · ' + Math.round(m.size / 1024) + ' Ko' : ''}</small></div>
+                    <button type="button" onclick="copyMedia(${i})">Copier</button><button type="button" class="media-del" onclick="deleteMedia(this, ${i})">🗑</button></div>`;
+            }).join('') : '<p class="mosaic-help">Aucun média pour l\'instant.</p>';
+        }
+        function copyMedia(i) {
+            const m = allMedia()[i]; if (!m) return;
+            (navigator.clipboard ? navigator.clipboard.writeText(m.url) : Promise.reject()).then(() => notify('Adresse copiée ✓', 'ok')).catch(() => askText('Adresse du média', m.url));
+        }
+        async function deleteMedia(btn, i) {
+            const m = allMedia()[i]; if (!m) return;
+            const used = mediaUsed(m.url);
+            if (!btn.classList.contains('armed')) {
+                btn.classList.add('armed'); btn.textContent = used ? 'Utilisé ! Sûr ?' : 'Sûr ?';
+                setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🗑'; }, 3000);
+                return;
+            }
+            await adminDeleteUpload(m.url);
+            state.media = (state.media || []).filter(x => x.url !== m.url);
+            scheduleSave(0); renderMediaList(); notify('Média supprimé', 'ok');
+        }
+        socket.on('state-update', () => setTimeout(renderMediaList, 0));
+
+        // 46 : confirmation à chaque geste (vibration sur Android ; sur iPhone, Safari ne sait pas vibrer : flash visuel)
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest('button, .tab, .remote-go, .tl-block, .fx-tile, .add-link');
+            if (!b || b.disabled) return;
+            if (navigator.vibrate) navigator.vibrate(8);
+            b.classList.remove('tap-ok'); void b.offsetWidth; b.classList.add('tap-ok');
+        }, true);
+
         let currentRun = null;       // { routine, targetTime } de la séquence en cours
         let resetArmedUntil = 0;
 
@@ -3142,17 +3346,51 @@
         }
 
         // Upload via le serveur (la clé OVH ne passe jamais par le navigateur)
+        // Réduit les grosses images avant envoi (1600 px max). Garde la transparence (WebP) ; ignore les GIF.
+        async function compressImage(file) {
+            if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 400 * 1024) return file;
+            try {
+                const bmp = await createImageBitmap(file);
+                const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+                c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+                const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.85));
+                if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
+                return new File([blob], file.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' });
+            } catch (e) { return file; }
+        }
+        function setUploadProgress(p) {
+            const bar = document.getElementById('upload-bar');
+            if (!bar) return;
+            bar.style.display = p === null ? 'none' : 'block';
+            bar.firstElementChild.style.width = (p || 0) + '%';
+        }
         async function adminUpload(file, kind) {
+            const original = file;
+            if (kind === 'image') file = await compressImage(file);
+            if (file !== original) notify(`Image réduite : ${Math.round(original.size / 1024)} Ko → ${Math.round(file.size / 1024)} Ko`, 'ok');
             const formData = new FormData();
             formData.append('file', file);
-            const response = await fetch('/upload/' + kind, {
-                method: 'POST',
-                headers: { 'x-admin-token': adminToken },
-                body: formData
+            const data = await new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', '/upload/' + kind);
+                xhr.setRequestHeader('x-admin-token', adminToken);
+                xhr.upload.onprogress = (e) => { if (e.lengthComputable) setUploadProgress(e.loaded / e.total * 100); };
+                xhr.onload = () => {
+                    setUploadProgress(null);
+                    let d = {}; try { d = JSON.parse(xhr.responseText); } catch (e) { }
+                    if (xhr.status === 401) showPinGate('Session expirée.');
+                    if (xhr.status < 200 || xhr.status >= 300 || !d.url) reject(new Error(d.error || ('Erreur ' + xhr.status)));
+                    else resolve(d);
+                };
+                xhr.onerror = () => { setUploadProgress(null); reject(new Error('réseau')); };
+                setUploadProgress(1);
+                xhr.send(formData);
             });
-            const data = await response.json().catch(() => ({}));
-            if (response.status === 401) showPinGate('Session expirée.');
-            if (!response.ok || !data.url) throw new Error(data.error || ('Erreur ' + response.status));
+            if (!Array.isArray(state.media)) state.media = [];
+            state.media.unshift({ url: data.url, kind, name: file.name, size: file.size, at: Date.now() });
+            state.media = state.media.slice(0, 500);
             return data.url;
         }
 

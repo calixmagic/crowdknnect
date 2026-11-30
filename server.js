@@ -447,6 +447,7 @@ const STATE_VALIDATORS = {
     connectTagline: isStr(500),
     bgColor: isStr(64),
     bgAnim: (v) => isStr(64)(v) && /^[a-zA-Z0-9_-]*$/.test(v),
+    media: (v) => Array.isArray(v) && v.length <= 500 && v.every(m => m && typeof m === 'object' && isSafeUrl(2000)(m.url) && (m.name === undefined || isStr(300)(m.name))),
     mosaic: (v) => v && typeof v === 'object' && isBool(v.enabled) && Number.isInteger(v.rows) && v.rows >= 1 && v.rows <= 60 &&
         Number.isInteger(v.seats) && v.seats >= 1 && v.seats <= 120 && isBool(v.rowLetters) && isBool(v.seat1Left),
     activeRoutineIndex: (v) => Number.isInteger(Number(v)) && Number(v) >= 0,
