@@ -1351,3 +1351,8 @@
         .seat-ok { background: #fff; color: #000; font-weight: 700; font-size: 18px; }
         .seat-skip { background: none; color: #777; font-size: 13px; }
         .seat-msg { min-height: 18px; margin: 0; font-size: 13px; color: #ffcc00; }
+
+/* Couleur / mosaïque sous les textes et images (avant, un fond couleur cachait le texte) */
+#color-overlay { z-index: 0; }
+#emoji-display, #media-display { position: relative; z-index: 1; }
+#text-display, #countdown-display, #number-display, #card-flip-container, #dice-container, #slot-container { z-index: 1; }

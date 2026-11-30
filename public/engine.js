@@ -24,15 +24,17 @@
         document.querySelectorAll('#engine-screen > *').forEach(el => {
             if (el && el.id !== 'debug-log') {
                 el.style.display = 'none';
-                el.style.animation = 'none';
-                el.style.transform = 'none';
+                el.style.animation = '';
+                el.style.transform = '';
                 el.classList.remove('active');
             }
         });
+        resetBodyAndScreen();
+        stopVideo();
 
         // Specific resets for nested or special elements
         const diceEl = document.getElementById('dice');
-        if (diceEl) { diceEl.style.animation = 'none'; diceEl.style.transform = 'none'; }
+        if (diceEl) { diceEl.style.animation = ''; diceEl.style.transform = ''; }
 
         const heartSvg = document.getElementById('heart-svg');
         if (heartSvg) { heartSvg.style.display = 'none'; heartSvg.classList.remove('active'); }
@@ -82,10 +84,10 @@
 
         switch (step.type) {
             case 'blackout':
-                body.className = 'blackout-bg';
+                setBg(body, 'blackout-bg');
                 break;
             case 'torch':
-                body.className = 'torch-bg';
+                setBg(body, 'torch-bg');
                 break;
             case 'heartbeat':
                 if (step.active === false) break;
@@ -101,9 +103,8 @@
                     step._lastBeatTime = elapsed;
                     if (nav.vibrate) nav.vibrate([50, 100, 50]);
 
-                    body.style.transform = 'scale(1.02)';
-                    setTimeout(() => body.style.transform = 'scale(1)', 100);
                 }
+                body.style.transform = (elapsed - step._lastBeatTime < 100) ? 'scale(1.02)' : '';
                 break;
             case 'flash':
                 const flashDuration = step.duration;
@@ -121,8 +122,8 @@
 
                 // Flash is ON for first 50% of each cycle
                 if (currentCycle < flashCount && cycleProgress < 0.5) {
-                    body.classList.add('flash-bg');
-                    if (step.color) body.style.backgroundColor = step.color;
+                    if (step.color && !/^#f{3}(f{3})?$/i.test(step.color)) { body.style.transition = 'none'; body.style.backgroundColor = step.color; }
+                    else body.classList.add('flash-bg');
                     if (step.vibrate && cycleProgress < 0.1 && nav.vibrate) nav.vibrate(50); // Vibrate at start of each flash
                 } else {
                     body.classList.remove('flash-bg');
@@ -150,15 +151,15 @@
                 emojiDiv.style.transform = 'translate(-50%, -50%)';
                 break;
             case 'shuffle':
-                body.className = 'white-bg';
+                setBg(body, 'white-bg');
                 mediaImg.style.display = 'block';
                 const cards = ['AS', 'KH', '2J', 'QC', '7H', '3C'];
                 mediaImg.src = `cards/${cards[Math.floor(now / (step.speed || 150)) % cards.length]}.webp`;
                 break;
             case 'reveal':
-                body.className = 'white-bg';
+                setBg(body, 'white-bg');
                 mediaImg.style.display = 'block';
-                mediaImg.src = `cards/${step.value}.webp`;
+                if (mediaImg.getAttribute('src') !== `cards/${step.value}.webp`) mediaImg.src = `cards/${step.value}.webp`;
                 break;
             case 'video':
                 videoVid.style.display = 'block';
@@ -223,12 +224,9 @@
                 break;
             case 'heart':
                 const heartSvg = document.getElementById('heart-svg');
-                heartSvg.style.display = 'block';
-                heartSvg.classList.add('active');
-                setTimeout(() => {
-                    heartSvg.classList.remove('active');
-                    heartSvg.style.display = 'none';
-                }, 3000);
+                const heartOn = elapsed < 3000;
+                heartSvg.style.display = heartOn ? 'block' : 'none';
+                heartSvg.classList.toggle('active', heartOn);
                 break;
             case 'dice':
                 const diceContainer = document.getElementById('dice-container');
@@ -253,17 +251,13 @@
             case 'rippleFromLogo':
                 const ripple = document.getElementById('ripple-overlay');
                 const logoImg = document.querySelector('#logo-screen img');
-                if (logoImg && elapsed === 0) {
+                if (logoImg && step._first) {
                     const rect = logoImg.getBoundingClientRect();
                     ripple.style.left = (rect.left + rect.width / 2) + 'px';
                     ripple.style.top = (rect.top + rect.height / 2) + 'px';
                 }
                 ripple.style.display = 'block';
                 ripple.classList.add('active');
-                setTimeout(() => {
-                    ripple.classList.remove('active');
-                    ripple.style.display = 'none';
-                }, step.duration);
                 break;
             case 'audio':
                 const audioEl = document.getElementById('audio-player');
@@ -445,11 +439,9 @@
             case 'beat':
                 const bpm = step.speed || 120;
                 const beatInterval = 60000 / bpm;
-                if (elapsed % beatInterval < 300) {
-                    body.classList.add('beat-flash');
-                    if (step.color) document.documentElement.style.setProperty('--beat-color', step.color);
-                    setTimeout(() => body.classList.remove('beat-flash'), 300);
-                }
+                const beatOn = elapsed % beatInterval < 300;
+                body.classList.toggle('beat-flash', beatOn);
+                if (beatOn && step.color) document.documentElement.style.setProperty('--beat-color', step.color);
                 break;
             case 'silence':
                 const allAudio = document.querySelectorAll('audio');
@@ -469,7 +461,7 @@
             case 'puzzle':
                 const puzzleContainer = document.getElementById('puzzle-container');
                 puzzleContainer.style.display = 'block';
-                if (elapsed === 0) {
+                if (step._first) {
                     const gridSize = 2; // Fixed for now, could be parameterized
                     for (let i = 0; i < 4; i++) {
                         const piece = document.createElement('div');
@@ -493,12 +485,9 @@
                 break;
             case 'snapshot':
                 const snapFlash = document.getElementById('snapshot-flash');
-                snapFlash.style.display = 'block';
-                snapFlash.classList.add('active');
-                setTimeout(() => {
-                    snapFlash.classList.remove('active');
-                    snapFlash.style.display = 'none';
-                }, step.speed || 500);
+                const snapOn = elapsed < (step.speed || 500);
+                snapFlash.style.display = snapOn ? 'block' : 'none';
+                snapFlash.classList.toggle('active', snapOn);
                 break;
             case 'starfield':
                 const starDensity = step.value || 50;
@@ -590,12 +579,12 @@
                         spotOverlay.style.background = `radial-gradient(circle ${size}px at ${t.clientX}px ${t.clientY}px, transparent 0%, rgba(0,0,0,0.95) 100%)`;
                     });
                 }
-                if (elapsed === 0) spotOverlay.style.background = 'rgba(0,0,0,0.95)'; // Reset
+                if (step._first) spotOverlay.style.background = 'rgba(0,0,0,0.95)'; // Reset
                 break;
             case 'scratch':
                 const canvas = document.getElementById('scratch-canvas');
                 canvas.style.display = 'block';
-                if (elapsed === 0) {
+                if (step._first) {
                     const ctx = canvas.getContext('2d');
                     canvas.width = window.innerWidth;
                     canvas.height = window.innerHeight;
@@ -629,6 +618,7 @@
                 break;
             case 'typing':
                 const tDisplay = document.getElementById('typing-display');
+                if (step._first) { tDisplay._lastCharsToShow = undefined; tDisplay.textContent = ''; }
                 tDisplay.style.display = 'block';
                 const fullText = String(step.value || '');
                 const charCount = fullText.length;
@@ -647,7 +637,7 @@
             case 'shatter':
                 const shatterOv = document.getElementById('shatter-overlay');
                 shatterOv.style.display = 'block';
-                if (elapsed === 0) {
+                if (step._first) {
                     shatterOv.innerHTML = '';
                     // Create shards
                     for (let i = 0; i < 10; i++) {
@@ -682,7 +672,7 @@
                 break;
             case 'blow':
                 // We only init the microphone ONCE when elapsed === 0
-                if (elapsed === 0 && !window._audioContextInited) {
+                if (step._first && !window._audioContextInited) {
                     window._audioContextInited = true;
                     body.style.backgroundColor = '#1a1a1a'; // Dimmed waiting state
 
@@ -735,7 +725,7 @@
                 const mode = step.value === 'out' ? 'out' : 'in';
                 irisOv.style.transitionDuration = `${step.duration}ms`;
 
-                if (elapsed === 0) {
+                if (step._first) {
                     if (mode === 'in') {
                         // Iris closes in on the screen (circle shrinks to 0)
                         irisOv.style.clipPath = 'circle(150% at 50% 50%)';
@@ -868,6 +858,68 @@
         }
     }
 
+
+    // ---- Ménage ciblé : chaque étape n'efface que ce qu'elle utilise (carte calculée depuis le code des effets) ----
+    const STEP_ELEMENTS = {"blackout": [], "torch": [], "heartbeat": [], "flash": [], "emojis": ["emoji-display"], "shuffle": ["media-display"], "reveal": ["media-display"], "video": ["video-display"], "words": ["emoji-display"], "heart": ["heart-svg"], "dice": ["dice", "dice-container"], "rippleFromLogo": ["ripple-overlay"], "audio": [], "text": ["text-display"], "pulse": [], "spiral": ["spiral-overlay"], "color": ["color-overlay"], "number": ["number-display"], "breathing": [], "glitch": ["glitch-text-overlay"], "ripple": ["ripple-center"], "zoom": [], "shake": [], "fade": ["fade-overlay"], "cardFlip": ["card-flip", "card-flip-container"], "slot": ["slot-container"], "pinpoint": ["pinpoint-target"], "unlock": ["unlock-icon"], "mirror": [], "wave": ["wave-overlay"], "sparkle": [], "fire": ["fire-container"], "beat": [], "silence": [], "staticNoise": ["static-overlay"], "eye": ["eye-container"], "puzzle": ["puzzle-container"], "mask": ["mask-overlay"], "crystal": ["crystal-ball"], "snapshot": ["snapshot-flash"], "starfield": [], "countdown": ["countdown-display"], "arrow": ["arrow"], "pause": [], "revealImage": ["reveal-image-display"], "mosaic": ["color-overlay", "emoji-display", "media-display"], "spotlight": ["spotlight-overlay"], "scratch": ["scratch-canvas"], "typing": ["typing-display"], "shatter": ["shatter-overlay"], "blow": [], "iris": ["iris-overlay"], "invert-flash": ["invert-flash-overlay"], "smoke": ["smoke-overlay"], "kinetic-text": ["kinetic-text-overlay"], "word-shuffle": ["word-shuffle-overlay", "word-shuffle-text"], "stop": ["arrow", "invert-flash-overlay", "kinetic-text-overlay", "media-display", "smoke-overlay", "video-display", "word-shuffle-overlay"]};
+    const STEP_BODY = {"blackout": ["blackout-bg"], "torch": ["torch-bg"], "heartbeat": ["@style"], "flash": ["@style", "flash-bg"], "shuffle": ["white-bg"], "reveal": ["white-bg"], "pulse": ["@style", "pulse-bg"], "breathing": ["@style", "breathing-bg"], "glitch": ["@style", "glitch-bg"], "zoom": ["zoom-bg"], "shake": ["shake-bg"], "beat": ["beat-flash"], "scratch": ["@style"], "blow": ["@style"]};
+    const BG_CLASSES = ['blackout-bg', 'torch-bg', 'white-bg'];
+    function setBg(body, cls) { BG_CLASSES.forEach(c => { if (c !== cls) body.classList.remove(c); }); body.classList.add(cls); }
+    function resetBodyAndScreen() {
+        const body = document.getElementById('main-body');
+        const screen = document.getElementById('engine-screen');
+        if (screen) screen.style.filter = '';
+        body.style.transform = ''; body.style.transition = ''; body.style.animationDuration = '';
+        ['--zoom-intensity', '--shake-intensity', '--breathing-color', '--pulse-color'].forEach(v => body.style.removeProperty(v));
+        document.documentElement.style.removeProperty('--beat-color');
+        const td = document.getElementById('typing-display'); if (td) td._lastCharsToShow = undefined;
+    }
+    function stopVideo() {
+        const v = document.getElementById('video-display');
+        if (!v) return;
+        try { v.pause(); } catch (e) { }
+        v.removeAttribute('data-current-url');
+    }
+    const EMPTY_ON_CLEAR = { 'puzzle-container': 'html', 'slot-container': 'text', 'smoke-overlay': 'html', 'shatter-overlay': 'html', 'typing-display': 'html', 'kinetic-text-overlay': 'html', 'word-shuffle-text': 'text', 'emoji-display': 'text' };
+    function clearStep(step) {
+        const ids = STEP_ELEMENTS[step.type] || [];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.style.display = 'none';
+            el.style.animation = '';
+            el.style.transform = '';
+            el.classList.remove('active');
+            delete el.dataset.inited; delete el.dataset.value; el.removeAttribute('data-value');
+            const mode = EMPTY_ON_CLEAR[id];
+            if (mode === 'html') el.innerHTML = '';
+            if (mode === 'text') el.textContent = '';
+            if (id === 'emoji-display') el.style.cssText = '';
+            if (id === 'scratch-canvas' && el.getContext) el.getContext('2d').clearRect(0, 0, el.width, el.height);
+        });
+        if (ids.includes('video-display')) stopVideo();
+        const body = document.getElementById('main-body');
+        (STEP_BODY[step.type] || []).forEach(c => {
+            if (c === '@style') { body.style.backgroundColor = ''; body.style.animation = ''; body.style.transform = ''; body.style.animationDuration = ''; }
+            else body.classList.remove(c);
+        });
+        if (step.type === 'invert-flash') { const s = document.getElementById('engine-screen'); if (s) s.style.filter = ''; }
+        if (step.type === 'blow' && window._blowInterval) { clearInterval(window._blowInterval); window._blowInterval = null; }
+    }
+
+    // ---- Planification : « après la précédente » (après la fin de TOUT ce qui joue) ou « en même temps que la précédente », + retard ----
+    function plan(steps) {
+        let maxEnd = 0, prevStart = 0;
+        return steps.map((s, i) => {
+            const d = Math.max(0, Number(s.duration) || 0);
+            const delay = Math.max(0, Number(s.delay) || 0);
+            const start = (i > 0 && s.start === 'with') ? prevStart + delay : maxEnd + delay;
+            prevStart = start;
+            maxEnd = Math.max(maxEnd, start + d);
+            return { step: s, start, end: start + d };
+        });
+    }
+    function planTotal(items) { return items.reduce((m, it) => Math.max(m, it.end), 0); }
+
     // ---- Mosaïque : couleur moyenne de la case (rang, siège) de l'image ----
     // Vu depuis la scène : rang 1 = bas de l'image. Siège 1 à gauche ou à droite selon le réglage.
     const mosaicImages = new Map();
@@ -913,48 +965,49 @@
         timeShift = 0; pausedAt = null;
         const now = () => (pausedAt !== null ? pausedAt : rawNow()) - timeShift;
         const runId = ++activeRunId;
-        // Copie des étapes : le moteur y range son état (_audioStarted...), il ne doit pas salir la routine source.
+        // Copie des étapes : le moteur y range son état (_first, _audioStarted…), la routine source reste propre.
         const steps = (routine.steps || []).filter(s => s.active).map(s => Object.assign({}, s));
-        const durationOf = (s) => Math.max(0, Number(s.duration) || 0);
-        let currentStepIdx = 0;
-        let stepStartTime = targetTime;
-        let lastLoggedStepIdx = -1;
-        let lastFailedStepIdx = -1;
+        const items = plan(steps).map((it, idx) => Object.assign(it, { idx, status: 0 }));
+        let lastFailed = -1;
 
         const update = () => {
             if (runId !== activeRunId) return;
             if (o.shouldStop && o.shouldStop()) { activeRunId++; if (o.onStop) o.onStop(); return; }
             const t = now();
             if (t < targetTime) { requestAnimationFrame(update); return; }
+            const el = t - targetTime;
 
-            while (currentStepIdx < steps.length && t - stepStartTime >= durationOf(steps[currentStepIdx])) {
-                const done = steps[currentStepIdx];
-                stepStartTime += durationOf(done);
-                currentStepIdx++;
-                log("  ✓ " + done.type + " terminé");
-                if (!done.persist) clearStepLayers();
-            }
-
-            if (currentStepIdx >= steps.length) { activeRunId++; if (o.onFinish) o.onFinish(); return; }
-
-            const step = steps[currentStepIdx];
-            const elapsedInStep = t - stepStartTime;
-
-            if (lastLoggedStepIdx !== currentStepIdx) {
-                log("Step " + (currentStepIdx + 1) + "/" + steps.length + ": " + step.type + " (" + step.duration + "ms)");
-                lastLoggedStepIdx = currentStepIdx;
-                if (o.onStep) { try { o.onStep(currentStepIdx, step); } catch (e) { } }
-            }
-
-            // Une étape en erreur ne doit jamais figer la séquence.
-            try {
-                renderStep(step, t, elapsedInStep);
-            } catch (err) {
-                if (lastFailedStepIdx !== currentStepIdx) {
-                    lastFailedStepIdx = currentStepIdx;
-                    console.error("[MOTEUR] Erreur dans l'étape " + step.type + ":", err);
+            // Fin des étapes dont l'heure est passée : chacune n'efface que ses propres éléments
+            for (const it of items) {
+                if (it.status === 1 && el >= it.end && it.end > it.start) {
+                    it.status = 2;
+                    clearStep(it.step);
+                    log("  ✓ " + it.step.type + " terminé");
                 }
             }
+            // Départ des étapes : une étape de durée 0 joue une image (ex. lancer un son) ;
+            // un téléphone très en retard saute les étapes entièrement passées.
+            for (const it of items) {
+                if (it.status !== 0 || el < it.start) continue;
+                const instant = it.end === it.start;
+                if (!instant && el >= it.end) { it.status = 2; continue; }
+                if (instant && el - it.start > 1500) { it.status = 2; continue; }
+                it.status = 1; it.step._first = true;
+                log("Step " + (it.idx + 1) + "/" + items.length + ": " + it.step.type + " (" + it.step.duration + "ms)");
+                if (o.onStep) { try { o.onStep(it.idx, it.step); } catch (e) { } }
+            }
+            // Dessin de toutes les étapes en cours (jusqu'à 3 recommandées), dans l'ordre de la routine
+            for (const it of items) {
+                if (it.status !== 1) continue;
+                try {
+                    renderStep(it.step, t, el - it.start);
+                } catch (err) {
+                    if (lastFailed !== it.idx) { lastFailed = it.idx; console.error("[MOTEUR] Erreur dans l'étape " + it.step.type + ":", err); }
+                }
+                it.step._first = false;
+                if (it.end === it.start) it.status = 2; // étape instantanée : une seule image
+            }
+            if (items.every(it => it.status === 2)) { activeRunId++; if (o.onFinish) o.onFinish(); return; }
             requestAnimationFrame(update);
         };
         requestAnimationFrame(update);
@@ -970,6 +1023,7 @@
         pause: (at) => { if (pausedAt === null) pausedAt = at; },
         resume: (shift) => { if (pausedAt !== null) { pausedAt = null; timeShift += shift; } },
         skip: (ms) => { timeShift -= ms; },
+        plan: plan, planTotal: planTotal, clearStep: clearStep,
         renderStep: renderStep, clearStepLayers: clearStepLayers, preloadMosaic: (url) => loadMosaicImage(url).catch(() => { })
     };
 })();

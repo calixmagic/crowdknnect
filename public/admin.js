@@ -222,18 +222,43 @@
             pause: '#48484a', stop: '#48484a' };
         const TL_SNAP = 500, TL_MIN = 500, TL_MAX = 120000;
 
+        // Frise : chaque étape à sa vraie place dans le temps, sur 3 lignes au plus (effets simultanés)
+        function timelineLayout(routine) {
+            const steps = routine.steps || [];
+            const shown = steps.map((s, i) => ({ s, i })).filter(x => x.s.active);
+            const items = CCEngine.plan(shown.map(x => x.s));
+            const total = Math.max(1, CCEngine.planTotal(items));
+            const lanes = [];
+            const out = items.map((it, k) => {
+                const vis = Math.max(it.end, it.start + total * 0.02);
+                let lane = lanes.findIndex(endT => endT <= it.start + 1);
+                if (lane === -1) { lane = lanes.length; lanes.push(0); }
+                lanes[lane] = vis;
+                return { idx: shown[k].i, step: it.step, start: it.start, end: it.end, lane };
+            });
+            const warnings = [];
+            out.forEach(a => {
+                const together = out.filter(b => b.start < Math.max(a.end, a.start + 1) && a.start < Math.max(b.end, b.start + 1));
+                if (together.length > 3) warnings.push(`Plus de 3 effets en même temps vers ${fmtSec(a.start / 1000)} s : le téléphone peut ralentir.`);
+                const same = together.find(b => b !== a && b.step.type === a.step.type && b.idx > a.idx);
+                if (same) warnings.push(`« ${stepName(a.step.type)} » joué deux fois en même temps : le second remplace le premier.`);
+            });
+            return { out, total, lanes: Math.max(1, lanes.length), warnings: [...new Set(warnings)].slice(0, 3) };
+        }
         function renderTimeline(routine) {
             const el = document.getElementById('routine-timeline');
             if (!el) return;
             const steps = routine.steps || [];
             if (!steps.length) { el.style.display = 'none'; return; }
-            const total = steps.filter(s => s.active).reduce((t, s) => t + (parseInt(s.duration) || 0), 0);
+            const L = timelineLayout(routine);
             el.style.display = 'block';
-            el.innerHTML = `<div class="tl-head"><span>Frise · touche un bloc pour le régler, glisse-le pour le déplacer, tire son bord droit pour changer sa durée</span><b>${fmtSec(total / 1000)} s</b></div>
-                <div class="tl-track" id="tl-track">${steps.map((s, i) => {
-                    const d = Math.max(TL_MIN, parseInt(s.duration) || 0);
-                    return `<div class="tl-block${s.active ? '' : ' off'}" data-idx="${i}" style="flex-grow:${d};background:${TL_COLORS[s.type] || '#0a84ff'}" title="${s.type} · ${fmtSec(d / 1000)} s">
-                        <span class="tl-ico">${STEP_ICONS[s.type] || '▶'}</span><span class="tl-dur">${fmtSec(d / 1000)}</span><span class="tl-grip" aria-label="Changer la durée"></span></div>`;
+            const laneH = 50;
+            el.innerHTML = `<div class="tl-head"><span>Frise · touche un bloc pour le régler, glisse-le pour le déplacer, tire son bord droit pour changer sa durée</span><b>${fmtSec(L.total / 1000)} s</b></div>
+                ${L.warnings.map(w => `<div class="tl-warn">⚠ ${w}</div>`).join('')}
+                <div class="tl-track" id="tl-track" style="height:${L.lanes * laneH + 6}px">${L.out.map(b => {
+                    const d = b.end - b.start;
+                    return `<div class="tl-block${d === 0 ? ' instant' : ''}" data-idx="${b.idx}" style="left:min(calc(${b.start / L.total * 100}% + 3px), calc(100% - 33px));width:${d === 0 ? '30px' : `calc(${d / L.total * 100}% - 2px)`};top:${3 + b.lane * laneH}px;height:${laneH - 4}px;background:${TL_COLORS[b.step.type] || '#0a84ff'}" title="${stepName(b.step.type)} · ${fmtSec(d / 1000)} s">
+                        <span class="tl-ico">${STEP_ICONS[b.step.type] || '▶'}</span><span class="tl-dur">${d === 0 ? '0' : fmtSec(d / 1000)}</span>${d > 0 ? '<span class="tl-grip" aria-label="Changer la durée"></span>' : ''}</div>`;
                 }).join('')}<div class="tl-playhead" id="tl-playhead"></div></div>`;
             bindTimeline(el.querySelector('.tl-track'));
         }
@@ -257,7 +282,7 @@
                     let d = Math.round((drag.dur0 + dx / drag.pxPerMs) / TL_SNAP) * TL_SNAP;
                     d = Math.min(TL_MAX, Math.max(TL_MIN, d));
                     drag.newDur = d;
-                    drag.block.style.flexGrow = d;
+                    drag.block.style.width = Math.max(30, d * drag.pxPerMs) + 'px';
                     drag.block.querySelector('.tl-dur').textContent = fmtSec(d / 1000);
                     return;
                 }
@@ -305,24 +330,15 @@
         // Curseur de lecture sur la frise pendant une séquence de la routine affichée
         function updatePlayhead() {
             const ph = document.getElementById('tl-playhead');
-            if (!ph) return;
+            const track = document.getElementById('tl-track');
+            if (!ph || !track) return;
             const routine = state.routines && state.routines[state.activeRoutineIndex];
             const elapsed = currentRun ? runNow() - currentRun.targetTime : -1;
             if (!routine || !currentRun || currentRun.routine.name !== routine.name || elapsed < 0) { ph.style.display = 'none'; return; }
-            const blocks = document.querySelectorAll('#tl-track .tl-block');
-            let acc = 0;
-            for (let i = 0; i < routine.steps.length; i++) {
-                const s = routine.steps[i];
-                if (!s.active || !blocks[i]) continue;
-                const d = Math.max(0, parseInt(s.duration) || 0);
-                if (elapsed < acc + d) {
-                    ph.style.left = (blocks[i].offsetLeft + blocks[i].offsetWidth * ((elapsed - acc) / (d || 1))) + 'px';
-                    ph.style.display = 'block';
-                    return;
-                }
-                acc += d;
-            }
-            ph.style.display = 'none';
+            const total = CCEngine.planTotal(CCEngine.plan(routine.steps.filter(s => s.active)));
+            if (elapsed > total) { ph.style.display = 'none'; return; }
+            ph.style.left = (3 + (track.clientWidth - 6) * elapsed / total) + 'px';
+            ph.style.display = 'block';
         }
 
         // ---- Galerie d'effets ----
@@ -356,6 +372,8 @@
         const EFFECT_SAMPLE = { reveal: 'AS', cardFlip: 'cards/AS.webp', text: 'Bonjour', 'kinetic-text': 'MAGIE', words: 'MAGIE',
             'word-shuffle': 'Synergie,Croissance,Innovation,Leadership', glitch: 'MAGIE', number: '7', countdown: '3', slot: '⭐⭐⭐', color: '#a3195b' };
         let galleryPick = null, galleryFamily = 'Tous';
+        const EFFECT_NAMES = Object.fromEntries(EFFECTS.map(e => [e[0], e[1]]));
+        function stepName(type) { return EFFECT_NAMES[type] || type; }
 
         function openEffectGallery() {
             let m = document.getElementById('fx-gallery');
@@ -800,7 +818,8 @@
             let running = false;
             if (currentRun) {
                 const steps = currentRun.routine.steps.filter(s => s && s.active);
-                const total = steps.reduce((sum, s) => sum + Math.max(0, Number(s.duration) || 0), 0);
+                const planned = CCEngine.plan(steps);
+                const total = CCEngine.planTotal(planned);
                 const elapsed = runNow() - currentRun.targetTime;
                 if (elapsed < 0) {
                     running = true;
@@ -809,14 +828,8 @@
                     fill.style.width = '0%';
                 } else if (elapsed < total) {
                     running = true;
-                    let acc = 0, idx = 0;
-                    for (; idx < steps.length; idx++) {
-                        const d = Math.max(0, Number(steps[idx].duration) || 0);
-                        if (elapsed < acc + d) break;
-                        acc += d;
-                    }
-                    const st = steps[Math.min(idx, steps.length - 1)];
-                    stepEl.textContent = `Étape ${idx + 1}/${steps.length} : ${st.type.toUpperCase()}`;
+                    const now = planned.map((it, k) => ({ it, k })).filter(x => x.it.start <= elapsed && elapsed < x.it.end);
+                    stepEl.textContent = now.length ? 'Étape ' + now.map(x => x.k + 1).join(' + ') + '/' + steps.length + ' : ' + now.map(x => stepName(x.it.step.type)).join(' + ') : 'Entre deux étapes';
                     timeEl.textContent = 'Reste ' + fmtSec(Math.ceil((total - elapsed) / 100) / 10) + ' s';
                     fill.style.width = (elapsed / total * 100).toFixed(1) + '%';
                 } else {
@@ -826,7 +839,7 @@
                 }
             } else {
                 const steps = routine ? routine.steps.filter(s => s && s.active) : [];
-                const total = steps.reduce((sum, s) => sum + Math.max(0, Number(s.duration) || 0), 0);
+                const total = CCEngine.planTotal(CCEngine.plan(steps));
                 stepEl.textContent = state.logoVisible ? 'Logo affiché, prêt à lancer' : 'En attente';
                 timeEl.textContent = routine ? `${steps.length} étapes · ${fmtSec(total / 1000)} s` : '';
                 fill.style.width = '0%';
@@ -1267,7 +1280,7 @@
                 <div class="step-item" draggable="true" data-idx="${idx}">
                     <div class="step-handle">☰</div>
                     <div class="step-info" onclick="editStep(${idx})">
-                        <div class="step-name">${icons[step.type] || '▶'} ${step.type.toUpperCase()}</div>
+                        <div class="step-name">${icons[step.type] || '▶'} ${stepName(step.type)}${idx > 0 && step.start === 'with' ? ' <span class="badge-with">⤵ en même temps' + (step.delay ? ' +' + fmtSec(step.delay / 1000) + ' s' : '') + '</span>' : (step.delay ? ' <span class="badge-with">⏱ +' + fmtSec(step.delay / 1000) + ' s</span>' : '')}</div>
                         <div class="step-meta">${fmtSec((parseInt(step.duration) || 0) / 1000)} s ${step.value ? '| ' + (['reveal', 'cardFlip'].includes(step.type) ? cardLabel(cardCodeOf(step.value)) : step.value) : ''} ${step.vibrate ? '| Vib' : ''}</div>
                     </div>
                     <button class="step-preview-btn" onclick="event.stopPropagation(); previewStep(${idx})" title="Prévisualiser cette étape">👁️</button>
@@ -1619,13 +1632,15 @@ Voici ce que je veux : `;
                     </div>
                     <input id="edit-audio-url" type="text" value="${step.url || ''}" placeholder="audio/son.wav">
                     <div style="display:flex;gap:10px;">
-                        <div style="flex:1"><label>Vol Début (0-1)</label><input id="edit-startVol" type="number" step="0.1" max="1" min="0" value="${step.startVol !== undefined ? step.startVol : 0}"></div>
+                        <div style="flex:1"><label>Vol Début (0-1)</label><input id="edit-startVol" type="number" step="0.1" max="1" min="0" value="${step.startVol !== undefined ? step.startVol : 0.5}"></div>
                         <div style="flex:1"><label>Vol Fin (0-1)</label><input id="edit-endVol" type="number" step="0.1" max="1" min="0" value="${step.endVol !== undefined ? step.endVol : 1}"></div>
                     </div>
                     <label>Durée Fade (ms)</label>
-                    <input id="edit-fadeMs" type="number" value="${step.fadeMs || 2000}">
-                    <p style="font-size:11px;color:#f39c12;margin-top:5px;">💡 Mettre la <b>Durée</b> (en haut) à <b>0</b> pour que la musique se lance et passe tout de suite à la suite.</p>
+                    <input id="edit-fadeMs" type="number" value="${step.fadeMs || step.duration || 2000}">
+                    <p style="font-size:11px;color:#f39c12;margin-top:5px;">💡 Durée <b>0</b> : la musique se lance et la routine passe tout de suite à la suite (la musique continue). Ou mets « En même temps » sur l'étape suivante.</p>
                 `;
+            } else if (step.type === 'typing') {
+                extraFields = `<label>Texte tapé</label><input id="edit-typing-text" type="text" value="${String(step.value || '').replace(/"/g, '&quot;')}" placeholder="Votre carte est…">`;
             } else if (step.type === 'mosaic') {
                 extraFields = `
                     <label>Image de la mosaïque</label>
@@ -1798,17 +1813,20 @@ Voici ce que je veux : `;
             item.innerHTML = `
                 <div style="width:100%;display:flex;flex-direction:column;gap:10px;">
                     <div style="display:flex;gap:8px;align-items:center;">
-                        <span style="font-weight:700;font-size:14px;">${step.type.toUpperCase()}</span>
+                        <span style="font-weight:700;font-size:14px;">${STEP_ICONS[step.type] || ''} ${stepName(step.type)}</span>
                         <span style="font-size:11px;color:#34c759;margin-left:auto;">Enregistrement automatique</span>
                     </div>
                     <label>Durée</label>
                     ${durationControl('edit-dur', step.duration)}
-                    <div style="margin-top:5px;">
-                        <label style="display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:10px;">
-                    <input type="checkbox" id="edit-persist" ${step.persist ? 'checked' : ''}>
-                    SUPERPOSER (OVERLAY) - <i>Ne pas effacer l'écran APRÈS cette étape</i>
-                </label>
+                    <div class="start-row">
+                        <label>Démarre
+                            <select id="edit-start" ${idx === 0 ? 'disabled' : ''}>
+                                <option value="after" ${step.start !== 'with' ? 'selected' : ''}>Après la précédente (quand tout est fini)</option>
+                                <option value="with" ${step.start === 'with' ? 'selected' : ''}>En même temps que la précédente</option>
+                            </select></label>
+                        <label>Retard (s)<input id="edit-delay" type="number" min="0" step="0.5" value="${fmtSec((Number(step.delay) || 0) / 1000).replace(',', '.')}"></label>
                     </div>
+                    <p class="start-help">« En même temps » : cet effet s'ajoute à celui du dessus (3 effets à la fois au maximum). Le retard décale son départ.</p>
                     ${extraFields}
                     <div style="display:flex;gap:8px;">
                         <button onclick="saveStep(${idx})" style="background:#34c759;color:#fff;border:none;padding:8px 15px;border-radius:8px;font-weight:600;cursor:pointer;flex:1;">✓ Fermer</button>
@@ -1846,8 +1864,11 @@ Voici ce que je veux : `;
             const step = state.routines[state.activeRoutineIndex].steps[idx];
             const durInput = parseInt(document.getElementById('edit-dur').value);
             step.duration = isNaN(durInput) ? step.duration : durInput;
-            const persistChk = document.getElementById('edit-persist');
-            if (persistChk) step.persist = persistChk.checked;
+            const startSel = document.getElementById('edit-start');
+            if (startSel) { if (startSel.value === 'with') step.start = 'with'; else delete step.start; }
+            const delayIn = document.getElementById('edit-delay');
+            if (delayIn) { const d = Math.round(Math.max(0, parseFloat(String(delayIn.value).replace(',', '.')) || 0) * 1000); if (d) step.delay = d; else delete step.delay; }
+            delete step.persist;
 
             if (step.type === 'reveal') {
                 const sel = document.getElementById('edit-val');
@@ -1874,6 +1895,9 @@ Voici ce que je veux : `;
                 step.startVol = parseFloat(document.getElementById('edit-startVol').value);
                 step.endVol = parseFloat(document.getElementById('edit-endVol').value);
                 step.fadeMs = parseInt(document.getElementById('edit-fadeMs').value);
+            } else if (step.type === 'typing') {
+                const tt = document.getElementById('edit-typing-text');
+                if (tt) step.value = tt.value;
             } else if (step.type === 'mosaic') {
                 const mi = document.getElementById('edit-mosaic-img');
                 if (mi) step.value = mi.value.trim();
@@ -2312,7 +2336,7 @@ Voici ce que je veux : `;
             const tempRoutine = {
                 name: "Preview",
                 isPreview: true,
-                steps: [Object.assign({}, step, { active: true })]
+                steps: [Object.assign({}, step, { active: true, start: 'after', delay: 0 })]
             };
 
             runPreview(tempRoutine, Date.now() + serverOffset + 50); // Start slightly in the future using synced time

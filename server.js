@@ -365,6 +365,45 @@ function saveState() {
     }
 }
 
+// --- Modèle « façon PowerPoint » : chaque étape démarre après la précédente (fin de tout ce qui joue)
+// ou en même temps qu'elle, avec un retard. Même calcul que plan() dans public/engine.js.
+function planSteps(steps) {
+    let maxEnd = 0, prevStart = 0;
+    return steps.filter(s => s && s.active).map((s, i) => {
+        const d = Math.max(0, Number(s.duration) || 0);
+        const delay = Math.max(0, Number(s.delay) || 0);
+        const start = (i > 0 && s.start === 'with') ? prevStart + delay : maxEnd + delay;
+        prevStart = start; maxEnd = Math.max(maxEnd, start + d);
+        return { start, end: start + d };
+    });
+}
+// Conversion des anciennes routines : « Superposer » (persist) devient « en même temps + retard ».
+// A gardé (dA) puis B (dB) => A dure dA+dB, B démarre en même temps que A avec un retard dA.
+function migrateRoutine(r) {
+    if (!r || !Array.isArray(r.steps) || !r.steps.some(s => s && s.persist)) return false;
+    const st = r.steps;
+    for (let i = st.length - 1; i >= 0; i--) {
+        const s = st[i];
+        if (!s || !s.persist) continue;
+        let extra = 0;
+        for (let j = i + 1; j < st.length; j++) {
+            if (!st[j] || !st[j].active) continue;
+            extra += Math.max(0, Number(st[j].duration) || 0);
+            if (!st[j].persist) break;
+        }
+        const next = st.slice(i + 1).find(x => x && x.active);
+        if (next && s.active) { next.start = 'with'; next.delay = Math.max(0, Number(s.duration) || 0); }
+        s.duration = (Number(s.duration) || 0) + extra;
+        delete s.persist;
+    }
+    return true;
+}
+function migrateAll() {
+    let changed = false;
+    (state.routines || []).forEach(r => { if (migrateRoutine(r)) changed = true; });
+    return changed;
+}
+
 // --- 29 : historique des 10 derniers états des routines (au plus un toutes les 2 min)
 const HISTORY_MAX = 10, HISTORY_GAP = 2 * 60 * 1000;
 function snapshotRoutines(force) {
@@ -551,6 +590,7 @@ io.on('connection', (socket) => {
         }
         if (JSON.stringify(clean.routines) !== JSON.stringify(state.routines)) snapshotRoutines(false);
         state = { ...state, ...clean };
+        migrateAll();
         state.activeRoutineIndex = Number(state.activeRoutineIndex) || 0;
         if (state.activeRoutineIndex >= state.routines.length) state.activeRoutineIndex = 0;
         console.log(`[SERVER] État mis à jour par l'Admin. ActiveRoutine: ${state.activeRoutineIndex}`);
@@ -584,7 +624,7 @@ io.on('connection', (socket) => {
 
         console.log(`[SERVER] Trigger routine: ${routine.name} dans ${delayMs}ms`);
         const payload = { targetTime: targetTime, routine: routine };
-        const totalMs = routine.steps.reduce((sum, st) => sum + (st && st.active ? Math.max(0, Number(st.duration) || 0) : 0), 0);
+        const totalMs = planSteps(routine.steps).reduce((m, it) => Math.max(m, it.end), 0);
         currentSequence = { payload, endTime: targetTime + totalMs };
         io.emit('start-sequence', payload);
     });
@@ -619,13 +659,10 @@ io.on('connection', (socket) => {
         if (!seq) return;
         const elapsed = (seq.pausedAt || Date.now()) - seq.payload.targetTime;
         if (elapsed < 0) return;
-        let acc = 0;
-        for (const st of seq.payload.routine.steps) {
-            if (!st || !st.active) continue;
-            acc += Math.max(0, Number(st.duration) || 0);
-            if (acc > elapsed) break;
-        }
-        const remaining = acc - elapsed;
+        const items = planSteps(seq.payload.routine.steps);
+        const nextStart = items.map(it => it.start).filter(x => x > elapsed + 50).sort((a, b) => a - b)[0];
+        const target = nextStart !== undefined ? nextStart : items.reduce((m, it) => Math.max(m, it.end), 0);
+        const remaining = target - elapsed;
         if (remaining <= 0) return;
         seq.payload.targetTime -= remaining;
         seq.endTime -= remaining;
@@ -707,6 +744,17 @@ setInterval(() => {
     if (!SELF_URL || Date.now() > awakeUntil) return;
     fetch(SELF_URL.replace(/\/$/, '') + '/healthz').catch(() => { });
 }, 10 * 60 * 1000);
+
+// Conversion des anciennes routines, une fois l'état chargé (la version d'avant reste dans l'historique)
+setTimeout(() => {
+    if ((state.routines || []).some(r => r && Array.isArray(r.steps) && r.steps.some(s => s && s.persist))) {
+        snapshotRoutines(true);
+        migrateAll();
+        console.log('[SERVER] Routines converties au nouveau modèle (en même temps / retard).');
+        saveState();
+        broadcastState();
+    }
+}, 4000);
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {

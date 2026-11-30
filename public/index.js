@@ -444,6 +444,7 @@
             sequenceRunning = false;
             runningTargetTime = null;
             document.querySelectorAll('audio').forEach(a => a.pause()); // Stop audio
+            CCEngine.clearStepLayers(); // aucun reste par-dessus l'écran final (calques, fond)
             document.getElementById('engine-screen').classList.remove('active');
             // document.getElementById('final-screen').classList.add('active'); // Skipped per user request
             // 47 : écran final réglable ; redirection après un délai (0 = immédiate)
