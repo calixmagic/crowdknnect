@@ -20,3 +20,7 @@ state.json
 ovh_config.php
 public/uploads/
 _sauvegardes/
+
+# Anciennes sauvegardes complètes : gardées sur le disque, plus dans Git (alourdissaient chaque déploiement)
+backup_v*/
+backup_v*.tar.gz

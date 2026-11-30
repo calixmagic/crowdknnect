@@ -195,3 +195,24 @@ Fichier `BUGS_LOG.md` pour tracer les erreurs récurrentes et éviter les régre
 - **Frontend** : Vanilla HTML/CSS/JS (zéro framework)
 - **Animations** : CSS3 + SVG (morphing cœur)
 - **Déploiement** : Railway.app (ou tout hébergeur Node.js)
+
+---
+
+## Mode d'emploi rapide (novembre 2026)
+
+**En ligne** : https://crowdknnect.onrender.com (spectateurs) et `/admin.html` (magicien, PIN = variable `ADMIN_PIN` sur Render).
+
+**Variables Render** : `ADMIN_PIN` (code admin), `OVH_SYNC_KEY` (même clé que `ovh_config.php` sur lepresti.fr/crowdconnect). Sans `OVH_SYNC_KEY`, les routines sont perdues à chaque mise en veille de Render.
+
+**Mettre en ligne une modification** : envoyer sur la branche `main` de GitHub, puis Render › Manual Deploy › Deploy latest commit (la mise à jour automatique est coupée).
+
+**Tester sur le Mac** : `ADMIN_PIN=123456 npm start` puis http://localhost:3000/admin.html.
+
+**Test automatique** : `npm test` lance un serveur de test et simule 1 admin + 3 téléphones (PIN, compteur prêts, séquence identique, pause/reprise, retardataire, STOP, remise à zéro). Il n'écrit jamais dans `state.json`.
+
+**Fichiers** :
+- `public/engine.js` : moteur des 56+ effets, partagé par la page spectateur et l'aperçu admin.
+- `public/index.html/.css/.js` : page spectateur. `public/admin.html/.css/.js` : panneau du magicien.
+- `server.js` : synchro, sauvegarde OVH (regroupée, 4 essais, témoin ☁), historique des 10 dernières versions, mosaïque (places), éveil du serveur 6 h après le dernier geste admin.
+- `cards/` : jeu scanné (Dropbox `scanjeu`), WebP à coins arrondis.
+- `_sauvegardes/` (hors Git) : copies de routines et du valet de cœur fabriqué.

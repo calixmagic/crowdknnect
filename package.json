@@ -4,7 +4,8 @@
     "description": "Magic synchronization application",
     "main": "server.js",
     "scripts": {
-        "start": "node server.js"
+        "start": "node server.js",
+        "test": "node tests/three-phones.js"
     },
     "dependencies": {
         "compression": "^1.8.2",

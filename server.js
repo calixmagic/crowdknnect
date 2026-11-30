@@ -156,7 +156,7 @@ app.get('/mosaic-src', async (req, res) => {
 // Pages HTML toujours revalidées (une mise à jour arrive tout de suite), médias en cache 1 jour.
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, filePath) => {
-        res.setHeader('Cache-Control', (filePath.endsWith('.html') || filePath.endsWith('engine.js')) ? 'no-cache' : 'public, max-age=86400');
+        res.setHeader('Cache-Control', /\.(html|js|css)$/.test(filePath) ? 'no-cache' : 'public, max-age=86400');
     }
 }));
 app.get('/fleche.png', (req, res) => res.sendFile(path.join(__dirname, 'fleche.png'), { maxAge: 7 * DAY }));
@@ -253,7 +253,7 @@ app.post('/upload-delete', requireAdminHttp, express.json({ limit: '4kb' }), asy
 });
 
 // Fichier de sauvegarde locale (fallback)
-const STATE_FILE = path.join(__dirname, 'state.json');
+const STATE_FILE = process.env.STATE_FILE || path.join(__dirname, 'state.json');
 
 // État initial du Laboratoire (Valeurs par défaut)
 let state = {
@@ -420,21 +420,28 @@ function activeSequence() {
     return currentSequence;
 }
 
+let lastPublicJson = '';
 function broadcastState() {
     io.to('admins').emit('state-update', adminView());
-    io.to('spectators').emit('state-update', publicState());
+    const pub = publicState();
+    const json = JSON.stringify(pub);
+    if (json === lastPublicJson) return; // rien de visible n'a changé pour le public
+    lastPublicJson = json;
+    io.to('spectators').emit('state-update', pub);
 }
 
 const isStr = (max) => (v) => typeof v === 'string' && v.length <= max;
 const isNum = (min, max) => (v) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 const isBool = (v) => typeof v === 'boolean';
 const isSafeUrl = (max) => (v) => isStr(max)(v) && !/^\s*(javascript|vbscript):/i.test(v);
+// Une image en base64 alourdit chaque diffusion : tolérée jusqu'à 150 Ko, sinon passer par l'envoi de fichier.
+const isMediaUrl = (v) => typeof v === 'string' && (v.startsWith('data:') ? v.length <= 150 * 1024 : isSafeUrl(2000)(v));
 const MEDIA_MAX = 3 * 1024 * 1024; // tolère un logo en base64
 
 const STATE_VALIDATORS = {
-    logoUrl: isSafeUrl(MEDIA_MAX),
-    connectLogoUrl: isSafeUrl(MEDIA_MAX),
-    adminConnectLogoUrl: isSafeUrl(MEDIA_MAX),
+    logoUrl: isMediaUrl,
+    connectLogoUrl: isMediaUrl,
+    adminConnectLogoUrl: isMediaUrl,
     redirectionUrl: isSafeUrl(2000),
     logoBlur: isNum(0, 200),
     logoZoom: isNum(1, 1000),
